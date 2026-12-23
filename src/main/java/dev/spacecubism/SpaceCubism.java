@@ -1,6 +1,7 @@
 package dev.spacecubism;
 
 import net.minecraft.commands.arguments.IntegerArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.ryanhcode.sable.fabric.event.FabricSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -8,6 +9,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -39,6 +41,9 @@ public class SpaceCubism implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		SpaceCubismBlocks.register();
+		PayloadTypeRegistry.clientboundPlay().register(GravityFramePayload.TYPE, GravityFramePayload.CODEC);
+		ServerTickEvents.END_SERVER_TICK.register(PlayerGravity::serverTick);
+		ServerTickEvents.END_SERVER_TICK.register(VesselPoc::tickOrbitMeasure);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
 			Commands.literal("spacecubism").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(tp("overworld", Level.OVERWORLD))
@@ -59,7 +64,25 @@ public class SpaceCubism implements ModInitializer {
 					.then(Commands.literal("on").executes(context -> VesselPoc.setAccel(context.getSource(), true)))
 					.then(Commands.literal("off").executes(context -> VesselPoc.setAccel(context.getSource(), false))))
 				.then(Commands.literal("status").executes(context -> VesselPoc.status(context.getSource())))
-				.then(Commands.literal("orbit").executes(context -> VesselPoc.orbits(context.getSource())))
+				.then(Commands.literal("orbit")
+					.executes(context -> VesselPoc.orbits(context.getSource()))
+					.then(Commands.literal("measure")
+						.then(Commands.argument("ticks", IntegerArgument.integer(20, 24000))
+							.executes(context -> VesselPoc.startOrbitMeasure(context.getSource(), IntegerArgument.getInteger(context, "ticks"))))))
+				.then(Commands.literal("quest")
+					.then(Commands.literal("list")
+						.executes(context -> QuestManager.list(context.getSource(), null))
+						.then(Commands.argument("period", StringArgumentType.word())
+							.executes(context -> QuestManager.list(context.getSource(), StringArgumentType.getString(context, "period")))))
+					.then(Commands.literal("progress")
+						.then(Commands.argument("id", StringArgumentType.word())
+							.then(Commands.argument("amount", IntegerArgument.integer(1, 1000))
+								.executes(context -> QuestManager.credit(context.getSource(), StringArgumentType.getString(context, "id"), IntegerArgument.getInteger(context, "amount"))))))
+					.then(Commands.literal("completed").executes(context -> QuestManager.completed(context.getSource()))))
+				.then(Commands.literal("help")
+					.executes(context -> MachineHelp.help(context.getSource(), null))
+					.then(Commands.argument("machine", StringArgumentType.word())
+						.executes(context -> MachineHelp.help(context.getSource(), StringArgumentType.getString(context, "machine")))))
 		));
 		ServerTickEvents.START_LEVEL_TICK.register(VesselPoc::tick);
 		FabricSablePrePhysicsTickEvent.EVENT.register(PlanetGravity::prePhysicsTick);

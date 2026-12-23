@@ -35,6 +35,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * J2 flight controller: a Sable ship lifts off a planet face with its own thruster BlockEntity (fuel consumed,
@@ -160,6 +162,7 @@ public final class VesselPoc {
 		startTick = level.getGameTime();
 		flightPlayers.clear();
 		thruster.setActive(true);
+		QuestManager.onObjective(player, "launch");
 		distance = targetRadius(target);
 		LOGGER.info("POC LAUNCH uuid={} from={} target={} pos={} fuel={} active={} accel={} warp={}",
 			ship.getUniqueId(), launchDim.identifier(), target.identifier(), ship.logicalPose().position(),
@@ -522,6 +525,11 @@ public final class VesselPoc {
 		}
 		if (restTicks >= 20) {
 			ThrusterBlockEntity thruster = ShipTransfer.findThruster(ship);
+			for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+				if (p.level() == level) {
+					QuestManager.onObjective(p, "land");
+				}
+			}
 			LOGGER.info("POC LANDED dim={} uuid={} same_uuid={} y={} vy={} speed={} mass={} fuel={} ticks={} result=PASS",
 				level.dimension().identifier(), ship.getUniqueId(), ship.getUniqueId().equals(vesselId),
 				fmt(pos.y), fmt(velocity.y), fmt(speed), ship.getMassTracker().getMass(),
@@ -643,6 +651,72 @@ public final class VesselPoc {
 				fmt(simVel.x), fmt(simVel.y), fmt(simVel.z), fmt(warpFactor), useAccel);
 		} catch (Exception e) {
 			LOGGER.error("POC TRANSIT_RESTORE_FAILED", e);
+		}
+	}
+
+	// --- Orbit measurement over a known interval ---
+
+	private static long measureTicksLeft;
+	private static long measureStartTime;
+	private static final Map<ResourceKey<Level>, Vector3d> measureStartPos = new LinkedHashMap<>();
+	private static final Map<ResourceKey<Level>, Double> measureStartAngle = new LinkedHashMap<>();
+
+	public static int startOrbitMeasure(CommandSourceStack source, int ticks) {
+		MinecraftServer server = source.getServer();
+		long now = server.overworld().getGameTime();
+		measureTicksLeft = ticks;
+		measureStartTime = now;
+		measureStartPos.clear();
+		measureStartAngle.clear();
+		StringBuilder sb = new StringBuilder();
+		for (SolarSystemData.Body body : SolarSystemData.bodies()) {
+			Vector3d p = body.position(now);
+			measureStartPos.put(body.dimension(), p);
+			measureStartAngle.put(body.dimension(), body.currentAngle(now));
+			LOGGER.info("POC ORBIT_SAMPLE1 body={} t={} ticks angle_deg={} pos=({}, {}, {}) radius={}",
+				body.dimension().identifier(), now, fmt(Math.toDegrees(body.currentAngle(now))), fmt(p.x), fmt(p.y), fmt(p.z), fmt(p.length()));
+			sb.append(body.dimension().identifier()).append(" ");
+		}
+		String msg = "Orbit measurement started for " + ticks + " ticks: " + sb;
+		source.sendSuccess(() -> Component.literal(msg), false);
+		return 1;
+	}
+
+	public static void tickOrbitMeasure(MinecraftServer server) {
+		if (measureTicksLeft <= 0) {
+			return;
+		}
+		long now = server.overworld().getGameTime();
+		long dt = now - measureStartTime;
+		if (dt < measureTicksLeft) {
+			return;
+		}
+		measureTicksLeft = 0;
+		double dtSeconds = dt / 20.0;
+		for (SolarSystemData.Body body : SolarSystemData.bodies()) {
+			Vector3d p1 = measureStartPos.get(body.dimension());
+			Vector3d p2 = body.position(now);
+			if (p1 == null) {
+				continue;
+			}
+			double measured = Math.atan2(p1.x * p2.z - p1.z * p2.x, p1.x * p2.x + p1.z * p2.z);
+			if (measured < 0) {
+				measured += Math.PI * 2.0;
+			}
+			double measuredDeg = Math.toDegrees(measured);
+			double expectedDeg = 360.0 * dtSeconds / body.periodSeconds();
+			double expectedRad = Math.toRadians(expectedDeg);
+			double errorDeg = Math.toDegrees(measured - expectedRad);
+			while (errorDeg > 180.0) errorDeg -= 360.0;
+			while (errorDeg < -180.0) errorDeg += 360.0;
+			double r1 = Math.hypot(p1.x, p1.z);
+			double r2 = Math.hypot(p2.x, p2.z);
+			boolean pass = Math.abs(errorDeg) < 0.01 && Math.abs(r2 - body.orbitalRadius()) < 0.01 && Math.abs(r1 - body.orbitalRadius()) < 0.01;
+			LOGGER.info("POC ORBIT_SAMPLE2 body={} t={} ticks angle_deg={} pos=({}, {}, {}) radius={}",
+				body.dimension().identifier(), now, fmt(Math.toDegrees(body.currentAngle(now))), fmt(p2.x), fmt(p2.y), fmt(p2.z), fmt(p2.length()));
+			LOGGER.info("POC ORBIT_MEASURE body={} dt_ticks={} dt_s={} expected_deg={} measured_deg={} error_deg={} r1={} r2={} formula_angle_deg={} result={}",
+				body.dimension().identifier(), dt, fmt(dtSeconds), fmt(expectedDeg), fmt(measuredDeg), fmt(errorDeg),
+				fmt(r1), fmt(r2), fmt(Math.toDegrees(body.currentAngle(now) - measureStartAngle.get(body.dimension()))), pass ? "PASS" : "FAIL");
 		}
 	}
 

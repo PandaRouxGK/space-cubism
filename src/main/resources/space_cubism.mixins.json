@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.spacecubism.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"minVersion": "0.8",
+	"mixins": [
+		"EntitySubLevelUtilMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

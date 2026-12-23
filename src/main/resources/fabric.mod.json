@@ -12,6 +12,12 @@
 	"entrypoints": {
 		"main": [
 			"dev.spacecubism.SpaceCubism"
+		],
+		"client": [
+			"dev.spacecubism.SpaceCubismClient"
+		],
+		"emi": [
+			"dev.spacecubism.EmiHelpPlugin"
 		]
 	},
 	"depends": {
@@ -21,5 +27,10 @@
 		"fabric-api": ">=0.170.0",
 		"cubism": "*",
 		"sable": "*"
-	}
+	},
+	"mixins": [
+		{
+			"config": "space_cubism.mixins.json"
+		}
+	]
 }

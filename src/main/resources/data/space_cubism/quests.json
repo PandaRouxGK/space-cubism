@@ -1,0 +1,148 @@
+{
+	"quests": [
+		{
+			"id": "daily_launch",
+			"period": "DAILY",
+			"objective": "launch",
+			"target": 1,
+			"description": "Launch a ship",
+			"reward": "+10 XP"
+		},
+		{
+			"id": "daily_land",
+			"period": "DAILY",
+			"objective": "land",
+			"target": 1,
+			"description": "Land on a planet",
+			"reward": "+10 XP"
+		},
+		{
+			"id": "daily_walk",
+			"period": "DAILY",
+			"objective": "manual",
+			"target": 100,
+			"description": "Take 100 steps",
+			"reward": "+5 XP"
+		},
+		{
+			"id": "daily_help",
+			"period": "DAILY",
+			"objective": "manual",
+			"target": 1,
+			"description": "Open the machine help",
+			"reward": "+5 XP"
+		},
+		{
+			"id": "weekly_launch",
+			"period": "WEEKLY",
+			"objective": "launch",
+			"target": 3,
+			"description": "Launch 3 ships this week",
+			"reward": "+50 XP"
+		},
+		{
+			"id": "weekly_land",
+			"period": "WEEKLY",
+			"objective": "land",
+			"target": 2,
+			"description": "Land on 2 planets this week",
+			"reward": "+50 XP"
+		},
+		{
+			"id": "weekly_manual",
+			"period": "WEEKLY",
+			"objective": "manual",
+			"target": 500,
+			"description": "Visit a planet face",
+			"reward": "+25 XP"
+		},
+		{
+			"id": "weekly_help",
+			"period": "WEEKLY",
+			"objective": "manual",
+			"target": 3,
+			"description": "Check 3 machine pages",
+			"reward": "+25 XP"
+		},
+		{
+			"id": "monthly_launch",
+			"period": "MONTHLY",
+			"objective": "launch",
+			"target": 10,
+			"description": "Launch 10 ships this month",
+			"reward": "+150 XP"
+		},
+		{
+			"id": "monthly_land",
+			"period": "MONTHLY",
+			"objective": "land",
+			"target": 5,
+			"description": "Land on 5 planets this month",
+			"reward": "+150 XP"
+		},
+		{
+			"id": "monthly_manual",
+			"period": "MONTHLY",
+			"objective": "manual",
+			"target": 2000,
+			"description": "Explore 2000 blocks",
+			"reward": "+100 XP"
+		},
+		{
+			"id": "monthly_help",
+			"period": "MONTHLY",
+			"objective": "manual",
+			"target": 10,
+			"description": "Use the machine index 10 times",
+			"reward": "+100 XP"
+		},
+		{
+			"id": "quarterly_launch",
+			"period": "QUARTERLY",
+			"objective": "launch",
+			"target": 30,
+			"description": "Launch 30 ships this quarter",
+			"reward": "+500 XP"
+		},
+		{
+			"id": "quarterly_land",
+			"period": "QUARTERLY",
+			"objective": "land",
+			"target": 15,
+			"description": "Land on 15 planets this quarter",
+			"reward": "+500 XP"
+		},
+		{
+			"id": "quarterly_manual",
+			"period": "QUARTERLY",
+			"objective": "manual",
+			"target": 5000,
+			"description": "Complete a quarter survey",
+			"reward": "+300 XP"
+		},
+		{
+			"id": "yearly_launch",
+			"period": "YEARLY",
+			"objective": "launch",
+			"target": 100,
+			"description": "Launch 100 ships this year",
+			"reward": "+2000 XP"
+		},
+		{
+			"id": "yearly_land",
+			"period": "YEARLY",
+			"objective": "land",
+			"target": 50,
+			"description": "Land on 50 planets this year",
+			"reward": "+2000 XP"
+		},
+		{
+			"id": "yearly_manual",
+			"period": "YEARLY",
+			"objective": "manual",
+			"target": 20000,
+			"description": "Complete a year survey",
+			"reward": "+1000 XP"
+		}
+	]
+}

@@ -1,0 +1,114 @@
+{
+	"machines": [
+		{
+			"id": "thruster",
+			"name": "Thruster",
+			"description": "Rocket engine pushed by its own BlockEntity, burns fuel in all environments.",
+			"recipes": [
+				{
+					"id": "assemble_ship",
+					"inputs": [
+						"9x Iron Block",
+						"1x Thruster"
+					],
+					"outputs": [
+						"Sable sub-level (mass 37)"
+					]
+				},
+				{
+					"id": "burn_fuel",
+					"inputs": [
+						"Fuel (20/s while active)"
+					],
+					"outputs": [
+						"Thrust 25 m/s2 along local +Y",
+						"Exhaust"
+					]
+				}
+			]
+		},
+		{
+			"id": "fuel_refinery",
+			"name": "Fuel Refinery (demo)",
+			"description": "Refines raw fuel into thruster fuel.",
+			"recipes": [
+				{
+					"id": "refine_fuel",
+					"inputs": [
+						"2x Coal",
+						"1x Iron Block"
+					],
+					"outputs": [
+						"1x Fuel Canister (+1000 fuel)"
+					]
+				},
+				{
+					"id": "heavy_fuel",
+					"inputs": [
+						"1x Fuel Canister",
+						"1x Blaze Powder"
+					],
+					"outputs": [
+						"1x Heavy Fuel Canister (+4000 fuel)"
+					]
+				}
+			]
+		},
+		{
+			"id": "oxygen_generator",
+			"name": "Oxygen Generator (demo)",
+			"description": "Makes breathable oxygen from ice.",
+			"recipes": [
+				{
+					"id": "ice_to_oxygen",
+					"inputs": [
+						"1x Ice"
+					],
+					"outputs": [
+						"1x Oxygen Canister"
+					]
+				},
+				{
+					"id": "electrolysis",
+					"inputs": [
+						"2x Ice",
+						"1x Copper Block"
+					],
+					"outputs": [
+						"2x Oxygen Canister",
+						"1x Hydrogen Cell"
+					]
+				}
+			]
+		},
+		{
+			"id": "centrifuge",
+			"name": "Centrifuge (demo)",
+			"description": "Separates regolith into materials.",
+			"recipes": [
+				{
+					"id": "sift_regolith",
+					"inputs": [
+						"4x Sand",
+						"1x Iron Block"
+					],
+					"outputs": [
+						"2x Iron Nugget",
+						"1x Silicon Dust"
+					]
+				},
+				{
+					"id": "sift_mars_rock",
+					"inputs": [
+						"4x Red Sand",
+						"1x Iron Block"
+					],
+					"outputs": [
+						"1x Iron Ingot",
+						"1x Silicon Dust"
+					]
+				}
+			]
+		}
+	]
+}
