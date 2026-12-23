@@ -11,4 +11,10 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   `space_cubism:space` (vide). Preuve de concept en jeu : vaisseau Sable avec thruster qui décolle de
   l'Overworld, dépasse l'exosphère de Cubism, est transféré sur Luna et s'y pose. Voir
   [docs/J1-TEST.md](docs/J1-TEST.md).
+- J2 : transfert réel du sub-level Sable entre dimensions (même UUID, blocs + NBT + carburant),
+  thruster avec BlockEntity et carburant, trajet réel dans `space_cubism:space` (Luna puis Mars),
+  gravité Cubism affaiblie par la distance sans modifier Cubism. Voir [docs/J2-TEST.md](docs/J2-TEST.md).
+- J3 (en cours) : système solaire réaliste avec orbites calculées dans le temps, attraction
+  newtonienne des planètes dans l'espace, traînée selon la pression d'air de Sable, conservation de
+  la vitesse au transfert, portail IPR prioritaire (transfert réel en secours). Voir PLAN.md §2.7.
 - Licence : MIT (voir [LICENSE](LICENSE)).
