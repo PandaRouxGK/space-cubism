@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
@@ -67,6 +68,8 @@ public final class VesselPoc {
 	private static ResourceKey<Level> launchDim;
 	private static ResourceKey<Level> targetDim;
 	private static ServerLevel activeLevel;
+	private static UUID spinId;
+	private static double spinRadPerSec;
 	private static double warpFactor = 100.0;
 	/** Real travel is the rule: time acceleration is off by default. */
 	private static boolean useAccel = false;
@@ -215,6 +218,71 @@ public final class VesselPoc {
 		return 1;
 	}
 
+	private static ServerSubLevel findNearestShip(ServerLevel level, Vec3 pos) {
+		ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+		if (container == null) return null;
+		ServerSubLevel best = null;
+		double bestDist = Double.MAX_VALUE;
+		for (ServerSubLevel ship : container.getAllSubLevels()) {
+			if (ship.isRemoved() || ShipTransfer.findThruster(ship) == null) continue;
+			Vector3dc p = ship.logicalPose().position();
+			double d = p.distanceSquared(pos.x, pos.y, pos.z);
+			if (d < bestDist) { bestDist = d; best = ship; }
+		}
+		return best;
+	}
+
+	public static int setSpin(CommandSourceStack source, double degPerSec) {
+		if (!(source.getEntity() instanceof ServerPlayer player)) {
+			source.sendFailure(Component.literal("A player is needed"));
+			return 0;
+		}
+		ServerLevel level = player.level();
+		ServerSubLevel ship = findNearestShip(level, player.position());
+		if (ship == null) {
+			source.sendFailure(Component.literal("No Sable sub-level in " + level.dimension().identifier()));
+			return 0;
+		}
+		spinId = ship.getUniqueId();
+		spinRadPerSec = Math.toRadians(degPerSec);
+		vesselId = spinId;
+		LOGGER.info("POC SPIN_SET player={} dim={} uuid={} deg_per_sec={}", player.getGameProfile().name(), level.dimension().identifier(), spinId, degPerSec);
+		source.sendSuccess(() -> Component.literal("Spin " + degPerSec + " deg/s on " + spinId), true);
+		return 1;
+	}
+
+	private static void tickSpin(ServerLevel level) {
+		if (spinId == null || spinRadPerSec == 0.0) return;
+		ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+		if (container == null) return;
+		if (!(container.getSubLevel(spinId) instanceof ServerSubLevel ship) || ship.isRemoved()) return;
+		RigidBodyHandle handle = RigidBodyHandle.of(ship);
+		if (handle == null) return;
+		var pose = ship.logicalPose();
+		Quaterniond delta = new Quaterniond().rotateX(spinRadPerSec / 20.0);
+		Quaterniond next = delta.mul(new Quaterniond(pose.orientation()));
+		handle.teleport(pose.position(), next);
+		if (level.getGameTime() % 20 == 0) {
+			Vector3d up = next.transform(new Vector3d(0.0, 1.0, 0.0));
+			LOGGER.info("POC SPIN uuid={} up=({}, {}, {}) omega_x={}", spinId, fmt(up.x), fmt(up.y), fmt(up.z), fmt(spinRadPerSec));
+		}
+	}
+
+	public static int board(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		ServerLevel level = player.level();
+		ServerSubLevel ship = findNearestShip(level, player.position());
+		if (ship == null) {
+			source.sendFailure(Component.literal("No Sable sub-level in " + level.dimension().identifier()));
+			return 0;
+		}
+		Vector3dc pos = ship.logicalPose().position();
+		player.teleport(new TeleportTransition(level, new Vec3(pos.x() + 0.6, pos.y() + 2.2, pos.z() + 0.6), Vec3.ZERO, 0.0F, 30.0F, TeleportTransition.DO_NOTHING));
+		LOGGER.info("POC BOARD player={} uuid={} pos=({}, {}, {})", player.getGameProfile().name(), ship.getUniqueId(), pos.x(), pos.y(), pos.z());
+		source.sendSuccess(() -> Component.literal("Boarded " + ship.getUniqueId()), true);
+		return 1;
+	}
+
 	private static ServerSubLevel findShip(ServerLevel level) {
 		if (vesselId == null) {
 			return null;
@@ -241,6 +309,7 @@ public final class VesselPoc {
 	}
 
 	public static void tick(ServerLevel level) {
+		tickSpin(level);
 		if (!restored) {
 			restored = true;
 			restoreTransit();

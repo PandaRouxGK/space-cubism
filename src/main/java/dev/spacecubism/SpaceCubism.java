@@ -60,6 +60,8 @@ public class SpaceCubism implements ModInitializer {
 				.then(tp("venus", VENUS))
 				.then(tp("space", SPACE))
 				.then(Commands.literal("vessel").executes(context -> buildVessel(context.getSource())))
+				.then(Commands.literal("board").executes(context -> VesselPoc.board(context.getSource())))
+				.then(Commands.literal("spin").then(Commands.argument("deg", IntegerArgument.integer(-360, 360)).executes(context -> VesselPoc.setSpin(context.getSource(), IntegerArgument.getInteger(context, "deg")))))
 				.then(Commands.literal("launch")
 					.executes(context -> VesselPoc.launch(context.getSource(), LUNA))
 					.then(Commands.literal("luna").executes(context -> VesselPoc.launch(context.getSource(), LUNA)))

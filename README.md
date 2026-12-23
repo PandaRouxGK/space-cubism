@@ -26,5 +26,6 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   Réserve d'oxygène consommable (5 min en survie, pas de drain en créatif) + générateur d'oxygène, Mars air/oxygène,
   température/pression (froid Luna, chaleur et pression Vénus, basse pression Mars), radiation Luna/Mars avec compteur
   et protection `rad_shield` ; radiation persistante (NBT par joueur), abri par blocs, sas pressurisé
-  (`airlock_controller`). Voir [docs/J4-TEST.md](docs/J4-TEST.md).
+  (`airlock_controller`), décroissance de la dose hors zone radioactive, traitement `antirad_shot`.
+  La gravité sur navire Sable en rotation reste à prouver. Voir [docs/J4-TEST.md](docs/J4-TEST.md).
 - Licence : MIT (voir [LICENSE](LICENSE)).

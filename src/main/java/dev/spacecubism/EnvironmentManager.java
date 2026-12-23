@@ -45,6 +45,7 @@ public final class EnvironmentManager {
 	public static final float LOW_PRESSURE_DAMAGE = 1.0F;
 	public static final int RAD_LIMIT_MILLI = 100;
 	public static final int RAD_PER_SECOND = 2;
+	public static final int RAD_DECAY_PER_SECOND = 1;
 	public static final float RAD_DAMAGE = 2.0F;
 
 	private record Ambient(int tempC, int pressureMilli, boolean cold, boolean crushing, boolean hot, boolean lowPressure, boolean radioactive) {}
@@ -112,6 +113,16 @@ public final class EnvironmentManager {
 		return RADIATION.computeIfAbsent(player.getUUID(), k -> 0);
 	}
 
+	/** Lowers the radiation dose of the player (anti-radiation treatment). Returns the new dose. */
+	public static int treatRadiation(ServerPlayer player, int amount) {
+		int before = radiation(player);
+		int after = Math.max(0, before - amount);
+		RADIATION.put(player.getUUID(), after);
+		SpaceCubism.LOGGER.info("POC ENV_RAD_TREAT player={} dim={} before_milli={} after_milli={}",
+			player.getGameProfile().name(), player.level().dimension().identifier(), before, after);
+		return after;
+	}
+
 	public static void tick(MinecraftServer server) {
 		tickCounter++;
 		boolean logicNow = tickCounter % 20 == 0;
@@ -137,7 +148,11 @@ public final class EnvironmentManager {
 			EXPOSURE.put(player.getUUID(), exposure);
 			int rad = radiation(player);
 			if (logicNow) {
-				if (radHazard && !sheltered) rad = Math.min(RAD_LIMIT_MILLI, rad + RAD_PER_SECOND);
+				if (radHazard && !sheltered) {
+					rad = Math.min(RAD_LIMIT_MILLI, rad + RAD_PER_SECOND);
+				} else if (!amb.radioactive() && rad > 0) {
+					rad = Math.max(0, rad - RAD_DECAY_PER_SECOND);
+				}
 				RADIATION.put(player.getUUID(), rad);
 			}
 			if (coldHazard && coldHurtNow && exposure >= 60 && player.isAlive()) {

@@ -364,3 +364,50 @@ Serveur dédié (monde `spacej4run`, port 26017), un seul client `Dev`. Logs :
 - Radiation : dose plafonnée à 100 mSv sans traitement ni décroissance ; persistance testée après redémarrage serveur.
 - Chaleur/basse pression : pas de dégât de chaleur sur Vénus hors `heat_shield` pour l'instant, pas d'effet de
   traitement médical.
+
+
+## 11. Suite J4 — gravité navire Sable (tentative), radiation qui décroît, traitement, non-régression
+
+### 11.1 Gravité du sub-level Sable en rotation — NON PROUVÉ
+
+- Le chemin existe déjà dans `PlayerGravity.targetUp` : `Sable.HELPER.getTrackingSubLevel(player)` puis
+  `subLevel.logicalPose().orientation().transform(0,1,0)` ; `GravityFramePayload` est envoyé à tous les joueurs
+  (local et observateur) à chaque changement.
+- Ajouts de test : `/spacecubism board` (téléporte le joueur sur le navire le plus proche) et
+  `/spacecubism spin <deg/s>` (rotation forcée du sub-level autour de l'axe X), logs `POC SPIN_SET`/`POC SPIN`.
+- Résultat en jeu : le navire tourne très peu (`POC SPIN ... up=(0.00, 1.00, 0.03)`, bloqué à 0,03) ; le joueur
+  n'a pas été détecté comme posé sur le navire en rotation (`POC GRAVITY_SMOOTH target=(0,1,0)` inchangé) et est
+  mort pendant l'essai. Aucun `POC GRAVITY_SMOOTH` ni `POC GRAVITY_CLIENT` avec un `up` incliné n'a été obtenu.
+- `POC GRAVITY_CLIENT_REMOTE` non capturé : un seul client autorisé pendant que 2 clients d'autres chats tournent.
+- Version la plus simple proposée : refaire l'essai dans un monde plat dédié, avec 2 clients quand un créneau RAM
+  est libre, et faire tourner le sub-level avec la commande Sable officielle (`/sable physics rotation ...`) ou
+  via `RigidBodyHandle.applyTorqueImpulse` ; le réseau n'est pas le coût limitant (un petit paquet par joueur et
+  par changement de direction).
+- Capture de l'essai : [sable-gravity-unproven.png](sable-gravity-unproven.png). Logs : `test/cubism-sable-2641/j4-suite4-server.log`.
+
+### 11.2 Radiation : décroissance et traitement
+
+- Hors dimension radioactive (Overworld), la dose baisse de 1 mSv/s : preuve
+  `POC ENV_RAD ... dim=minecraft:overworld` : dose 62 → 61 → 60 → 59 → 58 → 57 → 56 → 55 (1/s).
+- Nouveau traitement : `space_cubism:antirad_shot` (« Anti-Radiation Shot »), consommable, clic droit :
+  retire 50 mSv, message chat, log `POC ENV_RAD_TREAT`.
+  - Une seule recette (shapeless) : 1 Glowstone Dust + 1 Ice + 1 Glass Bottle → 1 Anti-Radiation Shot
+    (`data/space_cubism/recipe/antirad_shot.json`).
+  - Preuve en jeu (survie, Overworld) : `POC ENV_RAD_TREAT player=Dev dim=minecraft:overworld before_milli=51 after_milli=1`,
+    l'inventaire passe de 2 à 1 exemplaire.
+  - Log résumé : `test/cubism-sable-2641/j4-suite4-decay-server.log`.
+
+### 11.3 Non-régression avant J5 — partielle
+
+- Rejoué dans cette suite : radiation (décroissance + traitement ci-dessus), HUD Overworld (aucune mention
+  anormale), gravité planétaire non touchée.
+- Non rejoués dans cette suite (code inchangé depuis les preuves des §8 à §10, à revalider en passe courte au
+  début de J5) : atterrissages Luna/Mars/Vénus, air/oxygène, froid Luna, pression Vénus, sas.
+- Preuves antérieures toujours disponibles : `j4-suite-server.log` (§8), `j4-suite2-server*.log` (§9),
+  `j4-suite3-server*.log` (§10).
+
+### 11.4 Reste avant J5
+
+- Gravitée sub-level Sable en rotation : preuve en jeu à obtenir (voir §11.1).
+- Passe de non-régression complète : atterrissages Luna/Mars/Vénus, air/oxygène, froid, pression, sas, HUD.
+- Recette du traitement anti-radiations non testée en établi (fichier de recette présent).

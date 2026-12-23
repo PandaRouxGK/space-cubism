@@ -22,6 +22,9 @@ public final class SpaceCubismBlocks {
 	public static final Item THERMAL_INSULATION = simpleItem("thermal_insulation", 1);
 	public static final Item HEAT_SHIELD = simpleItem("heat_shield", 1);
 	public static final Item RAD_SHIELD = simpleItem("rad_shield", 1);
+	public static final Item ANTIRAD_SHOT = Registry.register(BuiltInRegistries.ITEM,
+		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "antirad_shot"),
+		new AntiradShotItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "antirad_shot"))).stacksTo(1)));
 	public static final Item OXYGEN_TANK = durableItem("oxygen_tank", OxygenManager.TANK_MAX);
 	public static final Block OXYGEN_GENERATOR = block("oxygen_generator", new OxygenGeneratorBlock(properties("oxygen_generator")));
 	public static final Item OXYGEN_GENERATOR_ITEM = item(OXYGEN_GENERATOR);

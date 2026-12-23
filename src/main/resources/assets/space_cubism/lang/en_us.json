@@ -8,5 +8,6 @@
   "block.space_cubism.oxygen_generator": "Oxygen Generator",
   "item.space_cubism.oxygen_generator": "Oxygen Generator",
   "block.space_cubism.airlock_controller": "Airlock Controller",
-  "item.space_cubism.airlock_controller": "Airlock Controller"
+  "item.space_cubism.airlock_controller": "Airlock Controller",
+  "item.space_cubism.antirad_shot": "Anti-Radiation Shot"
 }

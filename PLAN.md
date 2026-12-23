@@ -267,8 +267,9 @@ réserve d'oxygène et Mars en air rasant. Fait depuis : preuve à deux clients 
 freiné à 0,01 m/s, tranche air/oxygène avec réserve consommable et générateur d'oxygène, Mars atterrissage et
 air/oxygène, tranche température/pression (froid Luna, pression Vénus). Fait ensuite : chaleur Vénus, basse pression Mars, radiation Luna/Mars (compteur HUD, `rad_shield`), équilibrage
 réserve (300 s en survie, aucun drain en créatif). Fait ensuite : radiation persistante (NBT par joueur), abri par blocs, sas pressurisé (`airlock_controller`),
-HUD corrigé vérifié en jeu. Reste pour J5 : gravité sur sub-level Sable en rotation, porte/cycle de sas,
-traitement de la radiation, équilibrage final.
+HUD corrigé vérifié en jeu. Fait ensuite : radiation qui décroît (1 mSv/s hors zone), traitement `antirad_shot` (recette 1 Glace + Glowstone +
+flacon). Reste : preuve de gravité sur sub-level Sable en rotation (essai non concluant), non-régression complète
+avant J5 (atterrissages, air/oxygène, froid, pression, sas), porte/cycle de sas, équilibrage final.
 
 - `EnvironmentData` par planète + HUD (air, pression, température).
 - Combinaison, réservoir d'air, oxygène dans le vaisseau (sas, coque), décompression, dégâts.
