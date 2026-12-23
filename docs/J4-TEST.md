@@ -242,3 +242,62 @@ Luna : -130 °C, 0 atm. Mars : -60 °C, 0,02 atm. Vénus : 460 °C, 1,29 atm. Ov
 
 Non fait : aucune commande de couple n'a été ajoutée et le chemin `getTrackingSubLevel` de `targetUp` reste
 non prouvé en jeu. À garder dans le reste.
+
+
+## 9. Suite J4 — chaleur, basse pression, radiation, équilibrage
+
+Serveur dédié (monde `spacej4run`, port 26017), un seul client `Dev`. Logs :
+`test/cubism-sable-2641/j4-suite2-server.log`, `j4-suite2-server-a.log`, `j4-suite2-client.log`.
+Protections par cas : `heat_shield` (chaleur), `reinforced_suit` (pression haute et basse),
+`rad_shield` (radiation), `thermal_insulation` (froid). Seuils : chaud ≥ 100 °C, basse pression < 0,05 atm,
+radiation critique ≥ 100 mSv. La dose de radiation repart de 0 au changement de dimension (non sauvegardée).
+
+### 9.1 Chaleur Vénus
+
+- Vénus : 460 °C, 1,29 atm. Avec `reinforced_suit` mais sans `heat_shield` (pression isolée, seule la chaleur agit) :
+  - à 3 s : fatigue (`Slowness 4 s`), message « Chaleur extrême (460 °C) : la fatigue vous gagne. Portez un bouclier thermique. »,
+    `POC ENV_HEAT_FATIGUE player=Dev dim=space_cubism:venus temp_c=460 exposure=60 hp=20.0 heat_protected=false` ;
+  - dès 6 s : 4 dégâts toutes les 2 s, message « Chaleur mortelle (460 °C) : portez un bouclier thermique. »,
+    `POC ENV_HEAT_HURT ... damage=4.0 hurt=true hp=16.0 heat_protected=false`, HP 16 → 14,5 → 11,3 → 7,5 → 3,5 → 0,5 → 0 (mort en ~15 s).
+- Avec `heat_shield` : `heat_protected=true heat_hazard=false`, HP 20 stable, aucun `ENV_HEAT_HURT` avec `heat_protected=true`.
+- HUD : `(chaleur : bouclier thermique requis)` puis `(bouclier thermique)`. Captures :
+  [venus-heat-danger.png](venus-heat-danger.png), [venus-heat-protected.png](venus-heat-protected.png).
+
+### 9.2 Basse pression Mars
+
+- Mars : 0,02 atm (< 0,05 atm). Sans `reinforced_suit`, avec casque, réserve et isolation au froid :
+  - respiration plus courte : l'air se vide deux fois plus vite (40/s, 5 s au lieu de 10 s) ;
+  - dépression : 1 dégât toutes les 2 s après 4 s, message « Basse pression (0.02 atm) : portez la combinaison renforcée. »,
+    `POC ENV_LOWPRESSURE_HURT player=Dev dim=space_cubism:mars pressure_milli=20 damage=1.0 hurt=true hp=... reinforced=false`.
+  - Note : pendant ce test la radiation de Mars (100 mSv, §9.3) ajoutait ses propres dégâts ; les deux effets sont indépendants.
+- Avec `reinforced_suit` : `pressure_protected=true low_pressure_hazard=false`, HP 20, air 200 stable (pas de double drain),
+  aucun `ENV_LOWPRESSURE_HURT` avec `reinforced=true` ; le HUD affiche `(combinaison renforcée)`.
+- Captures : [mars-lowpressure-danger.png](mars-lowpressure-danger.png), [mars-lowpressure-protected.png](mars-lowpressure-protected.png).
+
+### 9.3 Radiation Luna et Mars (tranche séparée)
+
+- Fond de radiation indépendant de la température et de la pression : +5 mSv/s sans `rad_shield` sur Luna et Mars,
+  dose critique à 100 mSv (20 s), puis 2 dégâts toutes les 2 s avec message « Radiation critique (100 mSv) : portez un
+  bouclier anti-radiations. ». Compteur HUD `Rad X mSv` et mention `(radiations : bouclier anti-radiations requis)` / `(radioprotégé)`.
+- Luna sans `rad_shield` (casque, réserve, isolation au froid) : `POC ENV_RAD ... dose_milli=40 ... hazard=true` → 100,
+  puis `POC ENV_RAD_HURT player=Dev dim=space_cubism:luna dose_milli=100 damage=2.0 hurt=true hp=9.0 rad_protected=false`,
+  HP 9 → 7 → 5 → 1 → 0 (mort).
+- Luna avec `rad_shield` : `POC ENV_RAD ... dose_milli=0 limit_milli=100 radioactive=true rad_protected=true hazard=false`,
+  dose reste à 0, HP 20, aucun `ENV_RAD_HURT` avec `rad_protected=true`.
+- Captures : [luna-radiation-rise.png](luna-radiation-rise.png), [luna-radiation-danger.png](luna-radiation-danger.png),
+  [luna-radiation-protected.png](luna-radiation-protected.png).
+- Limite : seule la combinaison `rad_shield` protège. Un abri par blocs (toit) n'est pas encore testé ni implémenté.
+
+### 9.4 Équilibrage de la réserve hors créatif
+
+- Capacité 1500 (`TANK_MAX`), consommation 5/s en survie/aventure : **300 s = 5 minutes** de protection sous casque.
+- En créatif la réserve ne se vide pas : `POC OXYGEN_HUD player=Dev ... tank_charge=1500 tank_max=1500` encore plein
+  après ~15 s sous casque sur Luna (créatif).
+- En survie : `tank_charge=1400/1500` 20 s après le passage en survie (100 unités / 20 s = 5/s, cohérent avec 300 s).
+- Air inchangé (200, 10 s pour se vider) ; sur Mars sans combinaison renforcée, 5 s.
+- Recharge au générateur d'oxygène inchangée : 1 Glace → 1500/1500.
+
+### 9.5 Reste
+
+- Sas et gravité du sub-level Sable : non traités dans cette suite (à faire après).
+- Radiation : abri par blocs non implémenté ; dose non persistée entre reconnexions.

@@ -3,7 +3,7 @@ package dev.spacecubism;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Simple HUD: action bar with air, real oxygen reserve level, temperature and pressure. */
+/** Simple HUD: action bar with air, real oxygen reserve level, temperature, pressure and radiation counter. */
 public final class OxygenManagerClient {
 	private OxygenManagerClient() {}
 
@@ -25,16 +25,20 @@ public final class OxygenManagerClient {
 		} else {
 			bar += " (DANGER : casque et réserve requis)";
 		}
-		bar += String.format(java.util.Locale.ROOT, " | T %d°C | P %.2f atm", p.tempC(), p.pressureMilli() / 1000.0);
-		if (p.tempC() <= EnvironmentManager.COLD_LIMIT_C && !p.thermalProtected()) {
-			bar += " (froid : isolation requise)";
-		} else if (p.tempC() <= EnvironmentManager.COLD_LIMIT_C) {
-			bar += " (isolé)";
+		bar += String.format(java.util.Locale.ROOT, " | T %d°C | P %.2f atm | Rad %d mSv", p.tempC(), p.pressureMilli() / 1000.0, p.radiationMilli());
+		if (p.tempC() <= EnvironmentManager.COLD_LIMIT_C) {
+			bar += p.thermalProtected() ? " (isolé froid)" : " (froid : isolation requise)";
 		}
-		if (p.pressureMilli() > EnvironmentManager.PRESSURE_LIMIT_MILLI && !p.pressureProtected()) {
-			bar += " (pression : combinaison renforcée requise)";
-		} else if (p.pressureMilli() > EnvironmentManager.PRESSURE_LIMIT_MILLI) {
-			bar += " (combinaison renforcée)";
+		if (p.tempC() >= EnvironmentManager.HEAT_LIMIT_C) {
+			bar += p.heatProtected() ? " (bouclier thermique)" : " (chaleur : bouclier thermique requis)";
+		}
+		if (p.pressureMilli() > EnvironmentManager.PRESSURE_LIMIT_MILLI) {
+			bar += p.pressureProtected() ? " (combinaison renforcée)" : " (pression : combinaison renforcée requise)";
+		} else if (p.pressureMilli() > 0 && p.pressureMilli() < EnvironmentManager.LOW_PRESSURE_LIMIT_MILLI && p.hazardous()) {
+			bar += p.pressureProtected() ? " (combinaison renforcée)" : " (basse pression : combinaison renforcée requise)";
+		}
+		if (p.radiationMilli() > 0 || p.radProtected()) {
+			bar += p.radProtected() ? " (radioprotégé)" : " (radiations : bouclier anti-radiations requis)";
 		}
 		if (client.player != null) {
 			client.player.sendOverlayMessage(Component.literal(bar));
@@ -42,8 +46,8 @@ public final class OxygenManagerClient {
 		SpaceCubism.LOGGER.info("POC OXYGEN_HUD player={} air={} max={} protected={} hazardous={} tank_charge={} tank_max={} text={}",
 			client.player == null ? "?" : client.player.getGameProfile().name(), p.air(), p.maxAir(),
 			p.protectedAir(), p.hazardous(), p.tankCharge(), p.tankMax(), bar);
-		SpaceCubism.LOGGER.info("POC ENV_HUD player={} temp_c={} pressure_milli={} thermal_protected={} pressure_protected={}",
+		SpaceCubism.LOGGER.info("POC ENV_HUD player={} temp_c={} pressure_milli={} thermal_protected={} heat_protected={} pressure_protected={} rad_protected={} radiation_milli={}",
 			client.player == null ? "?" : client.player.getGameProfile().name(), p.tempC(), p.pressureMilli(),
-			p.thermalProtected(), p.pressureProtected());
+			p.thermalProtected(), p.heatProtected(), p.pressureProtected(), p.radProtected(), p.radiationMilli());
 	}
 }

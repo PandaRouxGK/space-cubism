@@ -3,6 +3,8 @@
   "item.space_cubism.oxygen_tank": "Oxygen Tank",
   "item.space_cubism.reinforced_suit": "Reinforced Suit",
   "item.space_cubism.thermal_insulation": "Thermal Insulation",
+  "item.space_cubism.heat_shield": "Heat Shield",
+  "item.space_cubism.rad_shield": "Radiation Shield",
   "block.space_cubism.oxygen_generator": "Oxygen Generator",
   "item.space_cubism.oxygen_generator": "Oxygen Generator"
 }

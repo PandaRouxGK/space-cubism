@@ -23,6 +23,7 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   `/spacecubism orbit measure`, quêtes (`/spacecubism quest`), aide machines `/spacecubism help` + plugin EMI
   (4 machines, 8 recettes), atterrissages Mars et Vénus à 0,05 m/s, Luna freinée à 0,01 m/s, gravité vue par
   un second joueur en serveur dédié, première tranche survie air/oxygène (casque + réserve, dégâts et HUD).
-  Réserve d'oxygène consommable + générateur d'oxygène, Mars air/oxygène, tranche température/pression
-  (froid Luna, pression Vénus). Voir [docs/J4-TEST.md](docs/J4-TEST.md).
+  Réserve d'oxygène consommable (5 min en survie, pas de drain en créatif) + générateur d'oxygène, Mars air/oxygène,
+  température/pression (froid Luna, chaleur et pression Vénus, basse pression Mars), radiation Luna/Mars avec compteur
+  et protection `rad_shield`. Voir [docs/J4-TEST.md](docs/J4-TEST.md).
 - Licence : MIT (voir [LICENSE](LICENSE)).

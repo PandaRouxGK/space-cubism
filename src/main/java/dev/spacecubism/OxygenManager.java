@@ -34,7 +34,9 @@ import java.util.UUID;
 public final class OxygenManager {
 	public static final int MAX_AIR = 200;
 	public static final int DRAIN_PER_SECOND = 20;
-	public static final int TANK_MAX = 300;
+	/** Reserve capacity: 1500 units, 5 per second -> 5 minutes (300 s) of protection in survival. */
+	public static final int TANK_MAX = 1500;
+	public static final int TANK_DRAIN_PER_SECOND = 5;
 	public static final float DAMAGE = 4.0F;
 	private static final int LOG_TICKS = 20;
 
@@ -155,11 +157,12 @@ public final class OxygenManager {
 			if (!hazardous || protectedAir) {
 				air = MAX_AIR;
 			} else if (logicNow) {
-				air = Math.max(0, air - DRAIN_PER_SECOND);
+				int drain = DRAIN_PER_SECOND * (EnvironmentManager.lowPressureHazard(player) ? 2 : 1);
+				air = Math.max(0, air - drain);
 			}
 			setAir(player, air);
-			if (hazardous && protectedAir && logicNow && tank != null) {
-				int nextDamage = Math.min(tank.getMaxDamage(), tank.getDamageValue() + DRAIN_PER_SECOND);
+			if (hazardous && protectedAir && logicNow && tank != null && !player.isCreative()) {
+				int nextDamage = Math.min(tank.getMaxDamage(), tank.getDamageValue() + TANK_DRAIN_PER_SECOND);
 				tank.setDamageValue(nextDamage);
 				int charge = Math.max(0, tank.getMaxDamage() - nextDamage);
 				if (charge == 0) {
@@ -206,9 +209,9 @@ public final class OxygenManager {
 		}
 		ServerLevel level = player.level();
 		int air = air(player);
-		SpaceCubism.LOGGER.info("POC OXYGEN_STATUS player={} dim={} air={} max={} protected={} hazardous={} helmet={} tank={} charge={}/{}",
+		SpaceCubism.LOGGER.info("POC OXYGEN_STATUS player={} dim={} air={} max={} protected={} hazardous={} helmet={} tank={} charge={}/{} creative={}",
 			player.getGameProfile().name(), level.dimension().identifier(), air, MAX_AIR, hasHelmet(player) && hasTank(player),
-			hazardous(level), hasHelmet(player), hasTank(player), tankCharge(player), tankMax(player));
+			hazardous(level), hasHelmet(player), hasTank(player), tankCharge(player), tankMax(player), player.isCreative());
 		return air;
 	}
 

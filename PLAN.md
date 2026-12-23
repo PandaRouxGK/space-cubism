@@ -265,8 +265,9 @@ hebdomadaires, aide machines + plugin EMI, atterrissages Mars/Vénus à 0,05 m/s
 température, combinaison, sas, radiation), gravité lissée sur sub-level Sable en rotation, consommation de la
 réserve d'oxygène et Mars en air rasant. Fait depuis : preuve à deux clients sur serveur dédié (observateur `GRAVITY_CLIENT_REMOTE`), atterrissage Luna
 freiné à 0,01 m/s, tranche air/oxygène avec réserve consommable et générateur d'oxygène, Mars atterrissage et
-air/oxygène, tranche température/pression (froid Luna, pression Vénus). Reste : gravité sur sub-level Sable en
-rotation, chaleur Vénus, basse pression Mars, radiation et sas.
+air/oxygène, tranche température/pression (froid Luna, pression Vénus). Fait ensuite : chaleur Vénus, basse pression Mars, radiation Luna/Mars (compteur HUD, `rad_shield`), équilibrage
+réserve (300 s en survie, aucun drain en créatif). Reste : gravité sur sub-level Sable en rotation, abri anti-radiation
+par blocs, persistance de la dose, sas.
 
 - `EnvironmentData` par planète + HUD (air, pression, température).
 - Combinaison, réservoir d'air, oxygène dans le vaisseau (sas, coque), décompression, dégâts.
