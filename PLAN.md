@@ -175,7 +175,7 @@ Chaque jalon est commité et poussé sur `PandaRouxGK/space-cubism`.
 Dépôt `PandaRouxGK/space-cubism`, dossier `mods/space-cubism`, squelette Gradle/Fabric 26.4.1 vide, licence
 MIT, ce plan. Pas de code de mod.
 
-### J1 — Preuve de concept : deux planètes-cubes et un vaisseau Sable
+### J1 — Preuve de concept : deux planètes-cubes et un vaisseau Sable (FAIT, voir docs/J1-TEST.md)
 - Mod `spacecubism` minimal : une dimension `space_cubism:luna` (cube Cubism, taille Tiny, génération
   reprise de Cubism) + une commande `/spacecubism tp <planete>` pour passer de l'Overworld à Luna et retour.
 - Assemble un vaisseau de blocs Sable (outil ou commande), un `Thruster` qui pousse le sub-level, un
