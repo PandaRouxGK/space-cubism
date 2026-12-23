@@ -3,6 +3,7 @@ package dev.spacecubism;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.network.chat.Component;
 
 /** Registers the client receiver for the synchronized progressive gravity frames. */
 public class SpaceCubismClient implements ClientModInitializer {
@@ -13,6 +14,9 @@ public class SpaceCubismClient implements ClientModInitializer {
 		});
 		ClientPlayNetworking.registerGlobalReceiver(OpenHelpPayload.TYPE, (payload, context) -> {
 			context.client().execute(() -> EmiHelpBridge.display(payload.machine()));
+		});
+		ClientPlayNetworking.registerGlobalReceiver(OxygenPayload.TYPE, (payload, context) -> {
+			context.client().execute(() -> OxygenManagerClient.onPayload(context.client(), payload));
 		});
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			if (client.player != null) {

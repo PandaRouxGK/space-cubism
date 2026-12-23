@@ -1,6 +1,7 @@
 package dev.spacecubism;
 
 import dev.cubism.cube.SeamLayout;
+import dev.ryanhcode.sable.api.physics.force.ForceGroups;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.slf4j.Logger;
 
 import java.io.InputStream;
@@ -503,6 +505,46 @@ public final class VesselPoc {
 			if (player.level() == space) {
 				player.teleport(new TeleportTransition(target, arrivalPos.add(10.0, 5.0, 10.0), Vec3.ZERO, 0.0F, 30.0F, TeleportTransition.DO_NOTHING));
 			}
+		}
+	}
+
+	/** Final retro-burn in the last blocks before contact: the ship brakes with its own thruster fuel. */
+	public static void landingPhysicsTick(dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem system, double timeStep) {
+		if (phase != Phase.LANDING) return;
+		ServerLevel level = system.getLevel();
+		if (level.dimension() != targetDim) return;
+		ServerSubLevel ship = findShip(level);
+		if (ship == null) return;
+		RigidBodyHandle handle = RigidBodyHandle.of(ship);
+		if (handle == null) return;
+		ThrusterBlockEntity thruster = ShipTransfer.findThruster(ship);
+		if (thruster == null || thruster.getFuel() <= 0.0) return;
+		SeamLayout layout = SeamLayout.of(level);
+		if (layout == null) return;
+		Vector3d pos = ship.logicalPose().position();
+		Vec3 pull = layout.gravity.spacePull(pos.x, pos.y - layout.centerY, pos.z);
+		if (pull == null || pull.lengthSqr() < 1.0e-6) return;
+		double share = pull.length();
+		if (share < 0.5) return;
+		Vector3d up = new Vector3d(-pull.x, -pull.y, -pull.z).normalize();
+		double surfaceY = layout.centerY + layout.radius;
+		double altitude = pos.y + ship.getMassTracker().getCenterOfMass().y() - surfaceY;
+		Vector3d velocity = handle.getLinearVelocity(new Vector3d());
+		double downward = -velocity.dot(up);
+		if (altitude > 30.0 || downward <= 0.05) return;
+		double mass = ship.getMassTracker().getMass();
+		Vector3dc com = ship.getMassTracker().getCenterOfMass();
+		if (mass <= 0.0 || com == null) return;
+		double burn = Math.min(ThrusterBlockEntity.THRUST_ACCEL, 2.0 + downward * 4.0);
+		double available = thruster.getFuel() / ThrusterBlockEntity.FUEL_PER_SECOND;
+		double dt = Math.min(timeStep, available);
+		if (dt <= 0.0) return;
+		Vector3d impulse = up.mul(mass * burn * dt);
+		ship.getOrCreateQueuedForceGroup(ForceGroups.PROPULSION.get()).applyAndRecordPointForce(com, impulse);
+		thruster.setFuel(Math.max(0.0, thruster.getFuel() - ThrusterBlockEntity.FUEL_PER_SECOND * dt));
+		thruster.setActive(true);
+		if (logTicks % 5 == 0) {
+			LOGGER.info("POC LANDING_BURN burn={} altitude={} downward={} mass={} fuel={}", fmt(burn), fmt(altitude), fmt(downward), fmt(mass), fmt(thruster.getFuel()));
 		}
 	}
 

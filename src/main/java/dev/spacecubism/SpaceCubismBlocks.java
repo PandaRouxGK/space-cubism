@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class SpaceCubismBlocks {
 	public static final Block THRUSTER = block("thruster", new ThrusterBlock(properties("thruster")));
 	public static final Item THRUSTER_ITEM = item(THRUSTER);
+	public static final Item SPACE_SUIT_HELMET = simpleItem("space_suit_helmet", 1);
+	public static final Item OXYGEN_TANK = simpleItem("oxygen_tank", 1);
 	public static final BlockEntityType<ThrusterBlockEntity> THRUSTER_ENTITY = Registry.register(
 		BuiltInRegistries.BLOCK_ENTITY_TYPE,
 		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "thruster"),
@@ -41,6 +43,12 @@ public final class SpaceCubismBlocks {
 			BuiltInRegistries.ITEM, id,
 			new BlockItem(block, new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix())
 		);
+	}
+
+	private static Item simpleItem(String name, int maxStack) {
+		Identifier id = Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, name);
+		return Registry.register(BuiltInRegistries.ITEM, id,
+			new Item(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).stacksTo(maxStack)));
 	}
 
 	public static void register() {

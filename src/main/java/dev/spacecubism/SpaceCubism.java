@@ -43,7 +43,12 @@ public class SpaceCubism implements ModInitializer {
 		SpaceCubismBlocks.register();
 		PayloadTypeRegistry.clientboundPlay().register(GravityFramePayload.TYPE, GravityFramePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OpenHelpPayload.TYPE, OpenHelpPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(OxygenPayload.TYPE, OxygenPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(PlayerGravity::serverTick);
+		ServerTickEvents.END_SERVER_TICK.register(OxygenManager::tick);
+		ServerLifecycleEvents.SERVER_STARTED.register(OxygenManager::load);
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OxygenManager.saveQuit(handler.player));
+		FabricSablePrePhysicsTickEvent.EVENT.register(VesselPoc::landingPhysicsTick);
 		ServerTickEvents.END_SERVER_TICK.register(VesselPoc::tickOrbitMeasure);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
 			Commands.literal("spacecubism").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
@@ -80,6 +85,9 @@ public class SpaceCubism implements ModInitializer {
 							.then(Commands.argument("amount", IntegerArgument.integer(1, 1000))
 								.executes(context -> QuestManager.credit(context.getSource(), StringArgument.getString(context, "id"), IntegerArgument.getInteger(context, "amount"))))))
 					.then(Commands.literal("completed").executes(context -> QuestManager.completed(context.getSource()))))
+				.then(Commands.literal("oxygen")
+					.executes(context -> OxygenManager.status(context.getSource().getPlayerOrException(), 0))
+					.then(Commands.literal("fill").executes(context -> OxygenManager.status(context.getSource().getPlayerOrException(), OxygenManager.MAX_AIR))))
 				.then(Commands.literal("help")
 					.executes(context -> MachineHelp.help(context.getSource(), null))
 					.then(Commands.argument("machine", StringArgument.word())

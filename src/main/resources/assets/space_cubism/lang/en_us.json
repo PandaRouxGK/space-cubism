@@ -1,4 +1,6 @@
 {
-	"generator.space_cubism.solar": "Space Cubism",
-	"block.space_cubism.thruster": "Thruster"
+  "generator.space_cubism.solar": "Space Cubism",
+  "block.space_cubism.thruster": "Thruster",
+  "item.space_cubism.space_suit_helmet": "Space Suit Helmet",
+  "item.space_cubism.oxygen_tank": "Oxygen Tank"
 }
