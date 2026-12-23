@@ -214,7 +214,7 @@ MIT, ce plan. Pas de code de mod.
 - **Test en jeu** : Overworld → espace → Luna, puis Luna → espace → Mars, accélération du temps par
   `/spacecubism warp`.
 
-### J3 — Système solaire réaliste et physique (consigne Killian, décembre 2026)
+### J3 — Système solaire réaliste et physique (EN COURS, voir docs/J3-TEST.md)
 - `SolarSystemData` (datapack JSON `data/space_cubism/solar_system.json`) : soleil à l'origine,
   rayon orbital, période, phase, masse, rayon, gravité de surface, atmosphère (pression au sol, altitude
   haute, échelle de hauteur) pour Overworld, Luna, Mars et Vénus. Positions calculées dans le temps :

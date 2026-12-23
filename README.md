@@ -15,6 +15,8 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   thruster avec BlockEntity et carburant, trajet réel dans `space_cubism:space` (Luna puis Mars),
   gravité Cubism affaiblie par la distance sans modifier Cubism. Voir [docs/J2-TEST.md](docs/J2-TEST.md).
 - J3 (en cours) : système solaire réaliste avec orbites calculées dans le temps, attraction
-  newtonienne des planètes dans l'espace, traînée selon la pression d'air de Sable, conservation de
-  la vitesse au transfert, portail IPR prioritaire (transfert réel en secours). Voir PLAN.md §2.7.
+  newtonienne des planètes dans l'espace, traînée selon la pression d'air de Sable, simulation de
+  vol réelle (poussée + gravité + traînée, temps accéléré en option), conservation de la vitesse au
+  transfert. Test en jeu Overworld → Luna : [docs/J3-TEST.md](docs/J3-TEST.md). Portail IPR : hook
+  seulement, transfert réel en secours pour l'instant. Voir PLAN.md §2.7.
 - Licence : MIT (voir [LICENSE](LICENSE)).
