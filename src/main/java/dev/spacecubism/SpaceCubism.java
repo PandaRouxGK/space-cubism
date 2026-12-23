@@ -1,9 +1,12 @@
 package dev.spacecubism;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.ryanhcode.sable.fabric.event.FabricSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,8 +21,6 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.Set;
 
 /** Space Cubism: cube planets with Cubism and physical ships with Sable. */
 public class SpaceCubism implements ModInitializer {
@@ -46,10 +47,22 @@ public class SpaceCubism implements ModInitializer {
 				.then(tp("venus", VENUS))
 				.then(tp("space", SPACE))
 				.then(Commands.literal("vessel").executes(context -> buildVessel(context.getSource())))
-				.then(Commands.literal("launch").executes(context -> VesselPoc.launch(context.getSource())))
+				.then(Commands.literal("launch")
+					.executes(context -> VesselPoc.launch(context.getSource(), LUNA))
+					.then(Commands.literal("luna").executes(context -> VesselPoc.launch(context.getSource(), LUNA)))
+					.then(Commands.literal("mars").executes(context -> VesselPoc.launch(context.getSource(), MARS)))
+					.then(Commands.literal("venus").executes(context -> VesselPoc.launch(context.getSource(), VENUS))))
+				.then(Commands.literal("warp")
+					.then(Commands.argument("factor", DoubleArgumentType.doubleArg(1.0, 100000.0))
+						.executes(context -> VesselPoc.setWarp(context.getSource(), DoubleArgumentType.getDouble(context, "factor")))))
+				.then(Commands.literal("accel")
+					.then(Commands.literal("on").executes(context -> VesselPoc.setAccel(context.getSource(), true)))
+					.then(Commands.literal("off").executes(context -> VesselPoc.setAccel(context.getSource(), false))))
 				.then(Commands.literal("status").executes(context -> VesselPoc.status(context.getSource())))
 		));
 		ServerTickEvents.START_LEVEL_TICK.register(VesselPoc::tick);
+		FabricSablePrePhysicsTickEvent.EVENT.register(PlanetGravity::prePhysicsTick);
+		ServerLifecycleEvents.SERVER_STARTED.register(VesselPoc::onServerStarted);
 		LOGGER.info("Space Cubism initialized");
 	}
 
@@ -78,7 +91,9 @@ public class SpaceCubism implements ModInitializer {
 			return 0;
 		}
 		VesselPoc.setVessel(ship.getUniqueId(), level.dimension());
-		source.sendSuccess(() -> Component.literal("Vessel assembled " + ship.getUniqueId() + " at " + ship.logicalPose().position()), true);
+		ThrusterBlockEntity thruster = ShipTransfer.findThruster(ship);
+		source.sendSuccess(() -> Component.literal("Vessel assembled " + ship.getUniqueId() + " at " + ship.logicalPose().position()
+			+ " fuel=" + (thruster == null ? "none" : String.format("%.1f", thruster.getFuel()))), true);
 		return 1;
 	}
 }

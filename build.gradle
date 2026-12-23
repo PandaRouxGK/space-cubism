@@ -9,6 +9,8 @@ dependencies {
 	// Cubism and Sable are present at run time in the test instance and as mod dependencies.
 	compileOnly files("../../jars-26.4/cubism-0.5.0+mc26.4.1.jar")
 	compileOnly files("../../jars-26.4/sable-fabric-26.4.1-2.0.6-port.1+mc26.4.1.jar")
+	// Sable's ForceGroups expose Veil's RegistryObject in their public API.
+	compileOnly files("../../jars-26.4/veil-fabric-4.3.2-port.1+mc26.4.1.jar")
 	// Sable bundles the companion math/pose classes as a nested jar at run time.
 	compileOnly files("../../mods/sable/companion/build/libs/sable-companion-fabric-26.4.1-1.6.0-port.1+mc26.4.1.jar")
 }

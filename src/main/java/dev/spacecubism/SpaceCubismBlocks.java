@@ -1,5 +1,6 @@
 package dev.spacecubism;
 
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -9,12 +10,18 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** Blocks of Space Cubism. */
 public final class SpaceCubismBlocks {
-	public static final Block THRUSTER = block("thruster", new Block(properties("thruster")));
+	public static final Block THRUSTER = block("thruster", new ThrusterBlock(properties("thruster")));
 	public static final Item THRUSTER_ITEM = item(THRUSTER);
+	public static final BlockEntityType<ThrusterBlockEntity> THRUSTER_ENTITY = Registry.register(
+		BuiltInRegistries.BLOCK_ENTITY_TYPE,
+		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "thruster"),
+		FabricBlockEntityTypeBuilder.create(ThrusterBlockEntity::new, THRUSTER).build()
+	);
 
 	private SpaceCubismBlocks() {}
 
@@ -37,6 +44,6 @@ public final class SpaceCubismBlocks {
 	}
 
 	public static void register() {
-		// Static fields register the blocks and items when the class loads.
+		// Static fields register the blocks, items and block entity types when the class loads.
 	}
 }
