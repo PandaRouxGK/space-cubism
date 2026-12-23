@@ -1,0 +1,9 @@
+{
+	"dimension": "space_cubism:mars",
+	"priority": 1000,
+	"universal_drag": 0.05,
+	"base_gravity": [0.0, -6.3, 0.0],
+	"base_pressure": 0.1,
+	"magnetic_north": [0.0, 0.0, 0.0],
+	"ignore_chunks": false
+}

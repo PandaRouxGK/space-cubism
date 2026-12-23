@@ -1,0 +1,9 @@
+{
+	"dimension": "space_cubism:luna",
+	"priority": 1000,
+	"universal_drag": 0.01,
+	"base_gravity": [0.0, -4.2, 0.0],
+	"base_pressure": 0.0,
+	"magnetic_north": [0.0, 0.0, 0.0],
+	"ignore_chunks": false
+}

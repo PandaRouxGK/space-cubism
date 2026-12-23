@@ -1,0 +1,84 @@
+package dev.spacecubism;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Set;
+
+/** Space Cubism: cube planets with Cubism and physical ships with Sable. */
+public class SpaceCubism implements ModInitializer {
+	public static final String MOD_ID = "space_cubism";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	public static final ResourceKey<Level> LUNA = key("luna");
+	public static final ResourceKey<Level> MARS = key("mars");
+	public static final ResourceKey<Level> VENUS = key("venus");
+	public static final ResourceKey<Level> SPACE = key("space");
+
+	private static ResourceKey<Level> key(String path) {
+		return ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.fromNamespaceAndPath(MOD_ID, path));
+	}
+
+	@Override
+	public void onInitialize() {
+		SpaceCubismBlocks.register();
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
+			Commands.literal("spacecubism").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+				.then(tp("overworld", Level.OVERWORLD))
+				.then(tp("luna", LUNA))
+				.then(tp("mars", MARS))
+				.then(tp("venus", VENUS))
+				.then(tp("space", SPACE))
+				.then(Commands.literal("vessel").executes(context -> buildVessel(context.getSource())))
+				.then(Commands.literal("launch").executes(context -> VesselPoc.launch(context.getSource())))
+				.then(Commands.literal("status").executes(context -> VesselPoc.status(context.getSource())))
+		));
+		ServerTickEvents.START_LEVEL_TICK.register(VesselPoc::tick);
+		LOGGER.info("Space Cubism initialized");
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> tp(String name, ResourceKey<Level> target) {
+		return Commands.literal("tp").then(Commands.literal(name).executes(context -> {
+			ServerPlayer player = context.getSource().getPlayerOrException();
+			ServerLevel level = context.getSource().getServer().getLevel(target);
+			if (level == null) {
+				context.getSource().sendFailure(Component.literal("Dimension missing: " + target.identifier()));
+				return 0;
+			}
+			double y = target == SPACE ? 100.0 : 130.0;
+			player.teleport(new TeleportTransition(level, new Vec3(0.5, y, 0.5), Vec3.ZERO, 0.0F, 30.0F, TeleportTransition.DO_NOTHING));
+			VesselPoc.LOGGER.info("POC TP player={} dim={} y={}", player.getName().getString(), target.identifier(), y);
+			return 1;
+		}));
+	}
+
+	private static int buildVessel(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		ServerLevel level = player.level();
+		var anchor = player.blockPosition().relative(player.getDirection(), 5).above(1);
+		ServerSubLevel ship = VesselPoc.assembleVessel(level, anchor);
+		if (ship == null) {
+			source.sendFailure(Component.literal("Vessel assembly failed"));
+			return 0;
+		}
+		VesselPoc.setVessel(ship.getUniqueId(), level.dimension());
+		source.sendSuccess(() -> Component.literal("Vessel assembled " + ship.getUniqueId() + " at " + ship.logicalPose().position()), true);
+		return 1;
+	}
+}

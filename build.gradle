@@ -1,0 +1,47 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Cubism and Sable are present at run time in the test instance and as mod dependencies.
+	compileOnly files("../../jars-26.4/cubism-0.5.0+mc26.4.1.jar")
+	compileOnly files("../../jars-26.4/sable-fabric-26.4.1-2.0.6-port.1+mc26.4.1.jar")
+	// Sable bundles the companion math/pose classes as a nested jar at run time.
+	compileOnly files("../../mods/sable/companion/build/libs/sable-companion-fabric-26.4.1-1.6.0-port.1+mc26.4.1.jar")
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+def deployDir = providers.gradleProperty('spacecubism.deployDir')
+if (deployDir.isPresent()) {
+	tasks.register('deployToInstance', Copy) {
+		dependsOn tasks.named('jar')
+		from(tasks.named('jar').flatMap { it.archiveFile })
+		into(deployDir.get())
+	}
+
+	tasks.named('build') {
+		finalizedBy('deployToInstance')
+	}
+}

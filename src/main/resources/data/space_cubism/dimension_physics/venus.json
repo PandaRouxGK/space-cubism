@@ -1,0 +1,9 @@
+{
+	"dimension": "space_cubism:venus",
+	"priority": 1000,
+	"universal_drag": 0.09,
+	"base_gravity": [0.0, -8.9, 0.0],
+	"base_pressure": 1.2,
+	"magnetic_north": [0.0, 0.0, 0.0],
+	"ignore_chunks": false
+}
