@@ -64,7 +64,7 @@ public final class PlayerGravity {
 				}
 				float angle = (float) Math.toDegrees(current.angle(target));
 				if (angle > 1.0F || last == null) {
-					SpaceCubism.LOGGER.info("POC GRAVITY_SMOOTH player={} entity={} up=({}, {}, {}) target=({}, {}, {}) remaining_angle={}",
+					SpaceCubism.LOGGER.info("POC GRAVITY_SMOOTH player={} entity={} up=({}, {}, {}) target=({}, {}, {}) remaining_angle={} observers={}",
 						player.getGameProfile().name(), id, fmt(current.x), fmt(current.y), fmt(current.z),
 						fmt(target.x), fmt(target.y), fmt(target.z), fmt(angle));
 				}
