@@ -301,3 +301,66 @@ radiation critique ≥ 100 mSv. La dose de radiation repart de 0 au changement d
 
 - Sas et gravité du sub-level Sable : non traités dans cette suite (à faire après).
 - Radiation : abri par blocs non implémenté ; dose non persistée entre reconnexions.
+
+
+## 10. Suite J4 — radiation persistante, abri, sas, HUD
+
+Serveur dédié (monde `spacej4run`, port 26017), un seul client `Dev`. Logs :
+`test/cubism-sable-2641/j4-suite3-server.log`, `j4-suite3-server-a.log`, `j4-suite3-client.log`.
+
+### 10.1 Radiation persistante
+
+- Dose par joueur (UUID) sauvegardée dans `world/space_cubism_radiation.nbt` : sauvegarde toutes les 10 s et
+  à la déconnexion (`POC ENV_RAD_SAVED player=Dev dose_milli=100`), chargement au démarrage du serveur
+  (`POC ENV_RAD_LOADED players=1`). Plus aucune remise à zéro au changement de dimension.
+- Preuve reprise après redémarrage serveur + reconnexion : `POC ENV_RAD_LOADED players=1`, puis à la reconnexion
+  `POC ENV_RAD player=Dev dim=minecraft:overworld dose_milli=100` (valeur conservée).
+- Preuve changement de dimension : Luna dose 100 → `spacecubism tp mars` → `POC ENV_RAD player=Dev dim=space_cubism:mars dose_milli=100`
+  (pas de remise à zéro).
+- Débit : +2 mSv/s sans protection (50 s pour atteindre 100 mSv), seuil et dégâts inchangés.
+
+### 10.2 Abri par blocs
+
+- `EnvironmentManager.isSheltered` : plafond en bloc plein au-dessus (≤ 8 blocs) et mur solide dans les 4 directions
+  horizontales (≤ 5 blocs). Sous abri, la dose ne monte plus ; le HUD affiche `(abrité)` sur Luna/Mars.
+- Preuve en jeu : dehors sur Luna, `POC ENV_RAD ... dose_milli=35 ... sheltered=false`, puis 40, ... 90 ;
+  dans une pièce fermée en pierre : `sheltered=true`, la dose reste bloquée à `dose_milli=90` pendant toute la mesure.
+- Captures : [rad-outside.png](rad-outside.png), [rad-sheltered.png](rad-sheltered.png).
+
+### 10.3 Sas (scénario complet)
+
+- Bloc `space_cubism:airlock_controller` : clic droit pour basculer l'état `powered` (texture fer / lapis), message
+  chat « Sas pressurisé. Vous pouvez retirer le casque dans la pièce. » / « Sas dépressurisé. Remettez le casque avant de sortir. »,
+  log `POC AIRLOCK player=Dev pos=11, 47, 1 pressurized=true sheltered=true`.
+- Une pièce fermée (abri) avec un contrôleur allumé à ≤ 8 blocs est pressurisée : tous les dangers d'environnement
+  (froid, chaleur, pression, basse pression, radiation) sont suspendus et l'air est respirable (aucune consommation de
+  réserve). HUD : `(sas pressurisé)`.
+- Scénario joué (pièce en pierre sur Luna) :
+  1. Entrer dans la pièce : `sheltered=true`, dose stable.
+  2. Clic droit sur le contrôleur : `POC AIRLOCK ... pressurized=true sheltered=true` (capture `sas-on.png`).
+  3. Retirer le casque et l'isolation au froid : `POC OXYGEN ... air=200 max=200 protected=false hazardous=false helmet=false tank=true charge=1500/1500 hp=20.0 state=SAFE_AIR`,
+     `POC ENV ... temp_c=-130 ... thermal_protected=false ... cold_hazard=false ... pressurized=true`,
+     `POC ENV_RAD ... dose_milli=90 ... hazard=false sheltered=true pressurized=true`. HP 20, capture `sas-nohelmet.png`.
+  4. Sortir à l'extérieur : `POC ENV ... cold_hazard=true ... pressurized=false sheltered=false`,
+     `POC OXYGEN ... air=0 ... protected=false hazardous=true helmet=false state=EMPTY`, `POC ENV_COLD_HURT ... damage=2.0`,
+     `POC OXYGEN_HURT ... hurt=true`. Captures : `sas-exit-danger.png` (HUD danger).
+- Limite : le sas est un état logique sur le contrôleur (pas de porte animée ni de cycle fermeture automatique) ;
+  la pièce est une pièce fermée simple en blocs pleins.
+
+### 10.4 Vérification HUD
+
+- Correction « plus de mention basse pression sur Luna ni dans l'espace » vérifiée en jeu :
+  - Luna : `... | T -130°C | P 0.00 atm | Rad 90 mSv (abrité)` — aucune mention basse pression ;
+  - espace : `... | T -270°C | P 0.00 atm | Rad 100 mSv (froid : isolation requise)` — aucune mention basse pression ;
+  - Mars garde la mention : `T -60°C | P 0.02 atm` (30 lignes HUD, toutes sur Mars).
+- Ajouts après test : `(abrité)` ne s'affiche que dans les dimensions radioactives (vérifié dans l'espace : absent) ;
+  en sas pressurisé, les mentions d'équipement d'environnement sont masquées (reste `(sas pressurisé)`).
+  Ce dernier masquage n'a pas été rejoué en jeu après le build final.
+
+### 10.5 Reste pour J5
+
+- Gravité du sub-level Sable en rotation (non commencée).
+- Sas : porte animée / fermeture automatique, volume fermé plus robuste, éventuel son ou coût.
+- Radiation : dose plafonnée à 100 mSv sans traitement ni décroissance ; persistance testée après redémarrage serveur.
+- Chaleur/basse pression : pas de dégât de chaleur sur Vénus hors `heat_shield` pour l'instant, pas d'effet de
+  traitement médical.

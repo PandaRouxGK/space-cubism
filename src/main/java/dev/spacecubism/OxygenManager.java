@@ -149,7 +149,8 @@ public final class OxygenManager {
 		boolean logNow = tickCounter % LOG_TICKS == 0;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			ServerLevel level = player.level();
-			boolean hazardous = hazardous(level);
+			boolean pressurized = EnvironmentManager.isPressurized(player);
+			boolean hazardous = hazardous(level) && !pressurized;
 			ItemStack tank = bestTank(player);
 			int tankCap = tank == null ? TANK_MAX : tank.getMaxDamage();
 			boolean protectedAir = hasHelmet(player) && hasTank(player);

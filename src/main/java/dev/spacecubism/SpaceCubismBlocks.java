@@ -25,6 +25,8 @@ public final class SpaceCubismBlocks {
 	public static final Item OXYGEN_TANK = durableItem("oxygen_tank", OxygenManager.TANK_MAX);
 	public static final Block OXYGEN_GENERATOR = block("oxygen_generator", new OxygenGeneratorBlock(properties("oxygen_generator")));
 	public static final Item OXYGEN_GENERATOR_ITEM = item(OXYGEN_GENERATOR);
+	public static final Block AIRLOCK_CONTROLLER = block("airlock_controller", new AirlockControllerBlock(properties("airlock_controller")));
+	public static final Item AIRLOCK_CONTROLLER_ITEM = item(AIRLOCK_CONTROLLER);
 	public static final BlockEntityType<ThrusterBlockEntity> THRUSTER_ENTITY = Registry.register(
 		BuiltInRegistries.BLOCK_ENTITY_TYPE,
 		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "thruster"),

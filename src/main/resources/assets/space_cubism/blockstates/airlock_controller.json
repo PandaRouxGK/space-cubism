@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "space_cubism:block/airlock_controller"
+    },
+    "powered=true": {
+      "model": "space_cubism:block/airlock_controller_on"
+    }
+  }
+}

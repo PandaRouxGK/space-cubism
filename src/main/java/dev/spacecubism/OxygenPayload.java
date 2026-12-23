@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 public record OxygenPayload(int air, int maxAir, boolean protectedAir, boolean hazardous,
 							int tankCharge, int tankMax, int tempC, int pressureMilli,
 							boolean pressureProtected, boolean thermalProtected, boolean heatProtected,
-							boolean radProtected, int radiationMilli) implements CustomPacketPayload {
+							boolean radProtected, int radiationMilli, boolean sheltered, boolean pressurized, boolean radioactive) implements CustomPacketPayload {
 	public static final Type<OxygenPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "oxygen"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, OxygenPayload> CODEC = StreamCodec.of(
 		(buf, p) -> {
@@ -26,10 +26,13 @@ public record OxygenPayload(int air, int maxAir, boolean protectedAir, boolean h
 			buf.writeBoolean(p.heatProtected());
 			buf.writeBoolean(p.radProtected());
 			buf.writeVarInt(p.radiationMilli());
+			buf.writeBoolean(p.sheltered());
+			buf.writeBoolean(p.pressurized());
+			buf.writeBoolean(p.radioactive());
 		},
 		buf -> new OxygenPayload(buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
 			buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
-			buf.readBoolean(), buf.readBoolean(), buf.readVarInt()));
+			buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
 
 	@Override
 	public Type<? extends CustomPacketPayload> type() {

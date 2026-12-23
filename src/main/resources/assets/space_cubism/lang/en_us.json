@@ -6,5 +6,7 @@
   "item.space_cubism.heat_shield": "Heat Shield",
   "item.space_cubism.rad_shield": "Radiation Shield",
   "block.space_cubism.oxygen_generator": "Oxygen Generator",
-  "item.space_cubism.oxygen_generator": "Oxygen Generator"
+  "item.space_cubism.oxygen_generator": "Oxygen Generator",
+  "block.space_cubism.airlock_controller": "Airlock Controller",
+  "item.space_cubism.airlock_controller": "Airlock Controller"
 }

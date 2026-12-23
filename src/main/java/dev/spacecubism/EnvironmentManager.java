@@ -1,6 +1,7 @@
 package dev.spacecubism;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -12,7 +13,17 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -33,15 +44,15 @@ public final class EnvironmentManager {
 	public static final float PRESSURE_DAMAGE = 6.0F;
 	public static final float LOW_PRESSURE_DAMAGE = 1.0F;
 	public static final int RAD_LIMIT_MILLI = 100;
-	public static final int RAD_PER_SECOND = 5;
+	public static final int RAD_PER_SECOND = 2;
 	public static final float RAD_DAMAGE = 2.0F;
 
 	private record Ambient(int tempC, int pressureMilli, boolean cold, boolean crushing, boolean hot, boolean lowPressure, boolean radioactive) {}
 
 	private static final Map<UUID, Integer> EXPOSURE = new HashMap<>();
 	private static final Map<UUID, Integer> RADIATION = new HashMap<>();
-	private static final Map<UUID, ResourceKey<Level>> LAST_DIM = new HashMap<>();
 	private static int tickCounter;
+	private static int saveTicks;
 
 	private EnvironmentManager() {}
 
@@ -114,22 +125,19 @@ public final class EnvironmentManager {
 			boolean heatProt = hasHeatProtection(player);
 			boolean pressure = hasPressureProtection(player);
 			boolean radProt = hasRadiationProtection(player);
-			boolean coldHazard = amb.cold() && !thermal;
-			boolean heatHazard = amb.hot() && !heatProt;
-			boolean pressureHazard = amb.crushing() && !pressure;
-			boolean lowPressureHazard = amb.lowPressure() && !pressure;
-			boolean radHazard = amb.radioactive() && !radProt;
+			boolean sheltered = isSheltered(player);
+			boolean pressurized = isPressurized(player);
+			boolean coldHazard = amb.cold() && !thermal && !pressurized;
+			boolean heatHazard = amb.hot() && !heatProt && !pressurized;
+			boolean pressureHazard = amb.crushing() && !pressure && !pressurized;
+			boolean lowPressureHazard = amb.lowPressure() && !pressure && !pressurized;
+			boolean radHazard = amb.radioactive() && !radProt && !pressurized;
 			int exposure = EXPOSURE.computeIfAbsent(player.getUUID(), k -> 0);
 			if (coldHazard || heatHazard || pressureHazard || lowPressureHazard) exposure++; else exposure = 0;
 			EXPOSURE.put(player.getUUID(), exposure);
 			int rad = radiation(player);
-			ResourceKey<Level> dimKey = level.dimension();
-			if (!dimKey.equals(LAST_DIM.put(player.getUUID(), dimKey))) {
-				rad = 0;
-				RADIATION.put(player.getUUID(), 0);
-			}
 			if (logicNow) {
-				if (radHazard) rad = Math.min(RAD_LIMIT_MILLI, rad + RAD_PER_SECOND);
+				if (radHazard && !sheltered) rad = Math.min(RAD_LIMIT_MILLI, rad + RAD_PER_SECOND);
 				RADIATION.put(player.getUUID(), rad);
 			}
 			if (coldHazard && coldHurtNow && exposure >= 60 && player.isAlive()) {
@@ -179,13 +187,113 @@ public final class EnvironmentManager {
 				player.sendSystemMessage(Component.literal("Radiation critique (" + rad + " mSv) : portez un bouclier anti-radiations."));
 			}
 			if (logNow) {
-				SpaceCubism.LOGGER.info("POC ENV player={} dim={} temp_c={} pressure_milli={} thermal_protected={} heat_protected={} pressure_protected={} cold_hazard={} heat_hazard={} pressure_hazard={} low_pressure_hazard={} exposure={} hp={}",
+				SpaceCubism.LOGGER.info("POC ENV player={} dim={} temp_c={} pressure_milli={} thermal_protected={} heat_protected={} pressure_protected={} cold_hazard={} heat_hazard={} pressure_hazard={} low_pressure_hazard={} exposure={} hp={} pressurized={} sheltered={}",
 					player.getGameProfile().name(), level.dimension().identifier(), amb.tempC(), amb.pressureMilli(), thermal, heatProt, pressure,
-					coldHazard, heatHazard, pressureHazard, lowPressureHazard, exposure, player.getHealth());
-				SpaceCubism.LOGGER.info("POC ENV_RAD player={} dim={} dose_milli={} limit_milli={} radioactive={} rad_protected={} hazard={}",
-					player.getGameProfile().name(), level.dimension().identifier(), rad, RAD_LIMIT_MILLI, amb.radioactive(), radProt, radHazard);
+					coldHazard, heatHazard, pressureHazard, lowPressureHazard, exposure, player.getHealth(), pressurized, sheltered);
+				SpaceCubism.LOGGER.info("POC ENV_RAD player={} dim={} dose_milli={} limit_milli={} radioactive={} rad_protected={} hazard={} sheltered={} pressurized={}",
+					player.getGameProfile().name(), level.dimension().identifier(), rad, RAD_LIMIT_MILLI, amb.radioactive(), radProt, radHazard, sheltered, pressurized);
 			}
 		}
+		saveTicks++;
+		if (saveTicks >= 200) {
+			saveTicks = 0;
+			save(server);
+		}
+	}
+
+	/** True when a full block ceiling is above the player and solid walls surround the player. */
+	public static boolean isSheltered(ServerPlayer player) {
+		Level level = player.level();
+		BlockPos base = player.blockPosition();
+		boolean roof = false;
+		for (int dy = 1; dy <= 8; dy++) {
+			BlockState st = level.getBlockState(base.above(dy));
+			if (!st.isAir()) {
+				if (st.isSolidRender()) roof = true;
+				break;
+			}
+		}
+		if (!roof) return false;
+		int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+		for (int[] d : dirs) {
+			boolean wall = false;
+			for (int i = 1; i <= 5; i++) {
+				if (level.getBlockState(base.offset(d[0] * i, 0, d[1] * i)).isSolidRender()) {
+					wall = true;
+					break;
+				}
+			}
+			if (!wall) return false;
+		}
+		return true;
+	}
+
+	/** True when the player is in a shelter with a powered airlock controller within 8 blocks. */
+	public static boolean isPressurized(ServerPlayer player) {
+		if (!isSheltered(player)) return false;
+		Level level = player.level();
+		BlockPos base = player.blockPosition();
+		for (int x = -8; x <= 8; x++) {
+			for (int y = -4; y <= 6; y++) {
+				for (int z = -8; z <= 8; z++) {
+					BlockPos q = base.offset(x, y, z);
+					if (level.getBlockState(q).is(SpaceCubismBlocks.AIRLOCK_CONTROLLER)
+						&& level.getBlockState(q).getValue(AirlockControllerBlock.PRESSURIZED)) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	private static Path file(MinecraftServer server) {
+		return server.getWorldPath(LevelResource.ROOT).resolve("space_cubism_radiation.nbt");
+	}
+
+	public static void load(MinecraftServer server) {
+		RADIATION.clear();
+		try {
+			Path path = file(server);
+			if (!Files.exists(path)) return;
+			CompoundTag root;
+			try (InputStream in = Files.newInputStream(path)) {
+				root = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+			}
+			CompoundTag players = root.getCompoundOrEmpty("players");
+			for (String key : players.keySet()) {
+				try {
+					RADIATION.put(UUID.fromString(key), players.getIntOr(key, 0));
+				} catch (Exception ignored) {
+				}
+			}
+			SpaceCubism.LOGGER.info("POC ENV_RAD_LOADED players={}", RADIATION.size());
+		} catch (Exception e) {
+			SpaceCubism.LOGGER.error("POC ENV_RAD_LOAD_FAILED", e);
+		}
+	}
+
+	public static void save(MinecraftServer server) {
+		try {
+			CompoundTag root = new CompoundTag();
+			CompoundTag players = new CompoundTag();
+			for (var entry : RADIATION.entrySet()) {
+				players.putInt(entry.getKey().toString(), entry.getValue());
+			}
+			root.put("players", players);
+			Path path = file(server);
+			Files.createDirectories(path.getParent());
+			try (OutputStream out = Files.newOutputStream(path)) {
+				NbtIo.writeCompressed(root, out);
+			}
+		} catch (Exception e) {
+			SpaceCubism.LOGGER.error("POC ENV_RAD_SAVE_FAILED", e);
+		}
+	}
+
+	public static void saveQuit(ServerPlayer player) {
+		save(player.level().getServer());
+		SpaceCubism.LOGGER.info("POC ENV_RAD_SAVED player={} dose_milli={}", player.getGameProfile().name(), radiation(player));
 	}
 
 	/** Sends the HUD payload with current environment values (called from OxygenManager every 10 ticks). */
@@ -195,6 +303,6 @@ public final class EnvironmentManager {
 		ServerPlayNetworking.send(player, new OxygenPayload(air, OxygenManager.MAX_AIR, protectedAir, hazardous,
 			OxygenManager.tankCharge(player), OxygenManager.tankMax(player), amb.tempC(), amb.pressureMilli(),
 			hasPressureProtection(player), hasThermalProtection(player), hasHeatProtection(player),
-			hasRadiationProtection(player), radiation(player)));
+			hasRadiationProtection(player), radiation(player), isSheltered(player), isPressurized(player), amb.radioactive()));
 	}
 }

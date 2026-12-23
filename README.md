@@ -25,5 +25,6 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   un second joueur en serveur dédié, première tranche survie air/oxygène (casque + réserve, dégâts et HUD).
   Réserve d'oxygène consommable (5 min en survie, pas de drain en créatif) + générateur d'oxygène, Mars air/oxygène,
   température/pression (froid Luna, chaleur et pression Vénus, basse pression Mars), radiation Luna/Mars avec compteur
-  et protection `rad_shield`. Voir [docs/J4-TEST.md](docs/J4-TEST.md).
+  et protection `rad_shield` ; radiation persistante (NBT par joueur), abri par blocs, sas pressurisé
+  (`airlock_controller`). Voir [docs/J4-TEST.md](docs/J4-TEST.md).
 - Licence : MIT (voir [LICENSE](LICENSE)).
