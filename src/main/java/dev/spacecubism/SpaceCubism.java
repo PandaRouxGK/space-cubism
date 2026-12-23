@@ -1,7 +1,7 @@
 package dev.spacecubism;
 
 import net.minecraft.commands.arguments.IntegerArgument;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.ryanhcode.sable.fabric.event.FabricSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -72,17 +72,17 @@ public class SpaceCubism implements ModInitializer {
 				.then(Commands.literal("quest")
 					.then(Commands.literal("list")
 						.executes(context -> QuestManager.list(context.getSource(), null))
-						.then(Commands.argument("period", StringArgumentType.word())
-							.executes(context -> QuestManager.list(context.getSource(), StringArgumentType.getString(context, "period")))))
+						.then(Commands.argument("period", StringArgument.word())
+							.executes(context -> QuestManager.list(context.getSource(), StringArgument.getString(context, "period")))))
 					.then(Commands.literal("progress")
-						.then(Commands.argument("id", StringArgumentType.word())
+						.then(Commands.argument("id", StringArgument.word())
 							.then(Commands.argument("amount", IntegerArgument.integer(1, 1000))
-								.executes(context -> QuestManager.credit(context.getSource(), StringArgumentType.getString(context, "id"), IntegerArgument.getInteger(context, "amount"))))))
+								.executes(context -> QuestManager.credit(context.getSource(), StringArgument.getString(context, "id"), IntegerArgument.getInteger(context, "amount"))))))
 					.then(Commands.literal("completed").executes(context -> QuestManager.completed(context.getSource()))))
 				.then(Commands.literal("help")
 					.executes(context -> MachineHelp.help(context.getSource(), null))
-					.then(Commands.argument("machine", StringArgumentType.word())
-						.executes(context -> MachineHelp.help(context.getSource(), StringArgumentType.getString(context, "machine")))))
+					.then(Commands.argument("machine", StringArgument.word())
+						.executes(context -> MachineHelp.help(context.getSource(), StringArgument.getString(context, "machine")))))
 		));
 		ServerTickEvents.START_LEVEL_TICK.register(VesselPoc::tick);
 		FabricSablePrePhysicsTickEvent.EVENT.register(PlanetGravity::prePhysicsTick);
