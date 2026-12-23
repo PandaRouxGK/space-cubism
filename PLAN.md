@@ -214,7 +214,7 @@ MIT, ce plan. Pas de code de mod.
 - **Test en jeu** : Overworld → espace → Luna, puis Luna → espace → Mars, accélération du temps par
   `/spacecubism warp`.
 
-### J3 — Système solaire réaliste et physique (EN COURS, voir docs/J3-TEST.md)
+### J3 — Système solaire réaliste et physique (FAIT, voir docs/J3-TEST.md)
 - `SolarSystemData` (datapack JSON `data/space_cubism/solar_system.json`) : soleil à l'origine,
   rayon orbital, période, phase, masse, rayon, gravité de surface, atmosphère (pression au sol, altitude
   haute, échelle de hauteur) pour Overworld, Luna, Mars et Vénus. Positions calculées dans le temps :
@@ -259,7 +259,11 @@ MIT, ce plan. Pas de code de mod.
   sec sans rétro-fusée, joueur non embarqué pendant le transit (téléporté à l'entrée et à l'arrivée),
   gravité ressentie par le joueur pas encore branchée (J4), ciel de l'espace sans étoiles dédiées.
 
-### J4 — Survie : oxygène, pression, température, gravité, radiation
+### J4 — Survie : oxygène, pression, température, gravité, radiation (EN COURS, voir docs/J4-TEST.md)
+Fait : gravité joueur lissée + diffusée aux observateurs, orbites mesurées (`orbit measure`), quêtes quotidiennes/
+hebdomadaires, aide machines + plugin EMI, atterrissages Mars/Vénus à 0,05 m/s. Reste : survie (air, pression,
+température, combinaison, sas, radiation), preuve de gravité à deux clients et sur sub-level Sable, Luna sans
+atmosphère.
 - `EnvironmentData` par planète + HUD (air, pression, température).
 - Combinaison, réservoir d'air, oxygène dans le vaisseau (sas, coque), décompression, dégâts.
 - Gravité par planète appliquée aux joueurs et aux sub-levels.
