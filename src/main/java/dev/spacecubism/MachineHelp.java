@@ -6,6 +6,8 @@ import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -95,6 +97,9 @@ public final class MachineHelp {
 		}
 		sb.append("path=").append(emiPath());
 		source.sendSuccess(() -> Component.literal(sb.toString()), false);
+		if (source.getEntity() instanceof ServerPlayer player && FabricLoader.getInstance().isModLoaded("emi")) {
+			ServerPlayNetworking.send(player, new OpenHelpPayload(m.id()));
+		}
 		return 1;
 	}
 }

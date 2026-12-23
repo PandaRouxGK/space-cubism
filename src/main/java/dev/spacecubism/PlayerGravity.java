@@ -100,8 +100,16 @@ public final class PlayerGravity {
 					m[0] * cubePull.x + m[3] * cubePull.y + m[6] * cubePull.z,
 					m[1] * cubePull.x + m[4] * cubePull.y + m[7] * cubePull.z,
 					m[2] * cubePull.x + m[5] * cubePull.y + m[8] * cubePull.z);
+			} else if (region == SeamLayout.SPACE) {
+				// Space region stores the cube frame at SPACE_X: map to the cube frame first.
+				Vec3 cube = layout.cubeOffset(SeamLayout.SPACE, player.getX(), player.getY(), player.getZ());
+				pull = layout.gravity.spacePull(cube.x, cube.y, cube.z);
+				if (pull == null || pull.lengthSqr() < 1.0e-6) {
+					// Past the exosphere gravity points back to the cube center.
+					pull = cube.scale(-1.0);
+				}
 			} else {
-				pull = layout.gravity.spacePull(player.getX(), player.getY() - layout.centerY, player.getZ());
+				pull = null;
 			}
 			if (pull != null && pull.lengthSqr() > 1.0e-6) {
 				Vec3 up = pull.scale(-1.0).normalize();

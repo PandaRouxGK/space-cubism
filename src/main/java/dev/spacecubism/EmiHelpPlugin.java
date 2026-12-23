@@ -13,9 +13,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 
+import dev.emi.emi.api.EmiApi;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * EMI integration: exposes the same machine help entries as EMI recipe categories, one category per machine,
@@ -23,6 +27,8 @@ import java.util.Locale;
  * command stays available as the common index and as the fallback without EMI.
  */
 public final class EmiHelpPlugin implements EmiPlugin {
+	private static final Map<String, EmiRecipeCategory> CATEGORIES = new HashMap<>();
+
 	@Override
 	public void register(EmiRegistry registry) {
 		SpaceCubism.LOGGER.info("POC HELP_EMI registered=true machines={}", MachineHelp.machines().size());
@@ -31,12 +37,21 @@ public final class EmiHelpPlugin implements EmiPlugin {
 			EmiRecipeCategory category = new EmiRecipeCategory(
 				Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "help/" + machine.id()),
 				EmiStack.of(icon));
+			CATEGORIES.put(machine.id(), category);
 			registry.addCategory(category);
 			registry.addWorkstation(category, EmiStack.of(icon));
 			for (MachineHelp.Recipe recipe : machine.recipes()) {
 				registry.addRecipe(new HelpRecipe(category, machine, recipe));
 			}
 		}
+	}
+
+	public static boolean display(String machine) {
+		EmiRecipeCategory category = CATEGORIES.get(machine == null ? "" : machine.toLowerCase(Locale.ROOT));
+		if (category == null) return false;
+		EmiApi.displayRecipeCategory(category);
+		SpaceCubism.LOGGER.info("POC HELP_EMI_OPEN machine={} category={}", machine, category.getId());
+		return true;
 	}
 
 	private static ItemLike iconFor(String machine) {

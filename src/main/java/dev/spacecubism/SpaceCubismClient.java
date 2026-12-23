@@ -11,6 +11,9 @@ public class SpaceCubismClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(GravityFramePayload.TYPE, (payload, context) -> {
 			context.client().execute(() -> PlayerGravity.onClientPayload(payload));
 		});
+		ClientPlayNetworking.registerGlobalReceiver(OpenHelpPayload.TYPE, (payload, context) -> {
+			context.client().execute(() -> EmiHelpBridge.display(payload.machine()));
+		});
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			if (client.player != null) {
 				SpaceCubismClientState.setLocalPlayerId(client.player.getId());

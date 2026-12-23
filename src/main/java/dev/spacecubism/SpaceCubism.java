@@ -42,6 +42,7 @@ public class SpaceCubism implements ModInitializer {
 	public void onInitialize() {
 		SpaceCubismBlocks.register();
 		PayloadTypeRegistry.clientboundPlay().register(GravityFramePayload.TYPE, GravityFramePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(OpenHelpPayload.TYPE, OpenHelpPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(PlayerGravity::serverTick);
 		ServerTickEvents.END_SERVER_TICK.register(VesselPoc::tickOrbitMeasure);
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
