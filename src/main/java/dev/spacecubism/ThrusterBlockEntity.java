@@ -79,6 +79,8 @@ public class ThrusterBlockEntity extends BlockEntity implements BlockEntitySubLe
 		Vector3d force = new Vector3d(0.0, impulse, 0.0);
 		QueuedForceGroup group = subLevel.getOrCreateQueuedForceGroup(ForceGroups.PROPULSION.get());
 		group.applyAndRecordPointForce(point, force);
+		// Sable's ForceTotal only wakes the body when the force changes; keep a resting ship awake while thrusting.
+		handle.applyLinearAndAngularImpulse(new Vector3d(), new Vector3d(), true);
 		if (this.fuel <= 0.0) {
 			this.active = false;
 		}

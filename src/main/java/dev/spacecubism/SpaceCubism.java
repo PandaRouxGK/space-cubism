@@ -1,6 +1,6 @@
 package dev.spacecubism;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.ryanhcode.sable.fabric.event.FabricSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -53,8 +53,8 @@ public class SpaceCubism implements ModInitializer {
 					.then(Commands.literal("mars").executes(context -> VesselPoc.launch(context.getSource(), MARS)))
 					.then(Commands.literal("venus").executes(context -> VesselPoc.launch(context.getSource(), VENUS))))
 				.then(Commands.literal("warp")
-					.then(Commands.argument("factor", IntegerArgumentType.integer(1, 100000))
-						.executes(context -> VesselPoc.setWarp(context.getSource(), IntegerArgumentType.getInteger(context, "factor")))))
+					.then(Commands.argument("factor", IntegerArgument.integer(1, 100000))
+						.executes(context -> VesselPoc.setWarp(context.getSource(), IntegerArgument.getInteger(context, "factor")))))
 				.then(Commands.literal("accel")
 					.then(Commands.literal("on").executes(context -> VesselPoc.setAccel(context.getSource(), true)))
 					.then(Commands.literal("off").executes(context -> VesselPoc.setAccel(context.getSource(), false))))

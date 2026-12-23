@@ -3,6 +3,7 @@ package dev.spacecubism;
 import org.joml.Quaterniond;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -11,6 +12,7 @@ import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelData;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelSerializer;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Unit;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
@@ -55,6 +57,10 @@ public final class ShipTransfer {
 		ship.updateLastPose();
 		ship.updateBoundingBox();
 		ship.forceUpdateGlobalBounds();
+		ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+		if (container != null) {
+			container.addForceLoadTicket(ship, SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE);
+		}
 		return ship;
 	}
 

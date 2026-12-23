@@ -144,6 +144,9 @@ public final class VesselPoc {
 			return 0;
 		}
 		vesselId = ship.getUniqueId();
+		// Set the ship upright and at rest at its current position before ignition.
+		Vector3d here = ship.logicalPose().position();
+		ShipTransfer.place(level, ship, new Vec3(here.x, here.y, here.z));
 		launchDim = level.dimension();
 		targetDim = target;
 		activeLevel = level;
@@ -165,7 +168,7 @@ public final class VesselPoc {
 	}
 
 	public static int setWarp(CommandSourceStack source, double factor) {
-		warpFactor = factor;
+		warpFactor = Math.clamp(factor, 1.0, 100000.0);
 		LOGGER.info("POC WARP factor={}", factor);
 		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Warp factor set to %.1fx", factor)), true);
 		return 1;
@@ -227,7 +230,7 @@ public final class VesselPoc {
 		if (!useAccel) {
 			return MAX_SPEED;
 		}
-		double accelLimit = Math.sqrt(2.0 * ACCEL * Math.max(0.0, p));
+		double accelLimit = Math.sqrt(2.0 * ACCEL * Math.max(0.5, p));
 		double decelLimit = Math.sqrt(2.0 * ACCEL * Math.max(0.0, d - p));
 		return Math.min(MAX_SPEED, Math.min(accelLimit, decelLimit));
 	}
@@ -347,11 +350,6 @@ public final class VesselPoc {
 			double elapsedReal = (space.getGameTime() - startTick) / 20.0;
 			LOGGER.info("POC TRANSIT x={} progress={}/{} speed={} elapsed_real={}s eta_real={}s",
 				fmt(pos.x), fmt(progress), fmt(distance), fmt(v), fmt(elapsedReal), fmt(transitTime / warpFactor));
-		}
-		for (ServerPlayer player : flightPlayers) {
-			if (player.level() == space && logTicks % 10 == 0) {
-				player.teleport(new TeleportTransition(space, pos.add(10.0, 5.0, 10.0), Vec3.ZERO, 0.0F, 30.0F, TeleportTransition.DO_NOTHING));
-			}
 		}
 		if (progress >= distance) {
 			arriveAtTarget(space, ship);
