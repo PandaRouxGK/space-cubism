@@ -264,7 +264,9 @@ Fait : gravité joueur lissée + diffusée aux observateurs, orbites mesurées (
 hebdomadaires, aide machines + plugin EMI, atterrissages Mars/Vénus à 0,05 m/s. Reste : survie (air, pression,
 température, combinaison, sas, radiation), gravité lissée sur sub-level Sable en rotation, consommation de la
 réserve d'oxygène et Mars en air rasant. Fait depuis : preuve à deux clients sur serveur dédié (observateur `GRAVITY_CLIENT_REMOTE`), atterrissage Luna
-freiné à 0,01 m/s, tranche air/oxygène.
+freiné à 0,01 m/s, tranche air/oxygène avec réserve consommable et générateur d'oxygène, Mars atterrissage et
+air/oxygène, tranche température/pression (froid Luna, pression Vénus). Reste : gravité sur sub-level Sable en
+rotation, chaleur Vénus, basse pression Mars, radiation et sas.
 
 - `EnvironmentData` par planète + HUD (air, pression, température).
 - Combinaison, réservoir d'air, oxygène dans le vaisseau (sas, coque), décompression, dégâts.

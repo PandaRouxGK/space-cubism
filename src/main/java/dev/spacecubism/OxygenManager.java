@@ -27,12 +27,14 @@ import java.util.UUID;
 
 /**
  * Air and oxygen slice of J4. Luna, Mars, Venus and space have no breathable air: without the space suit helmet
- * and an oxygen tank in the inventory, the player loses air, then takes damage with a clear message. With both
- * items the player refills and survives. Air is saved on disk and sent to the client for the HUD.
+ * and a non-empty oxygen reserve, the player loses air, then takes damage with a clear message. With both items
+ * the player refills and survives, and the reserve drains. The oxygen generator block refills the reserve with
+ * one ice. Air is saved on disk and sent to the client with the reserve level for the HUD.
  */
 public final class OxygenManager {
 	public static final int MAX_AIR = 200;
 	public static final int DRAIN_PER_SECOND = 20;
+	public static final int TANK_MAX = 300;
 	public static final float DAMAGE = 4.0F;
 	private static final int LOG_TICKS = 20;
 
@@ -42,14 +44,20 @@ public final class OxygenManager {
 
 	private OxygenManager() {}
 
+	private static Item item(String name) {
+		return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, name));
+	}
+
+	private static boolean held(ItemStack stack, String name) {
+		return stack != null && !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, name));
+	}
+
 	public static ItemStack helmetStack() {
-		Item item = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "space_suit_helmet"));
-		return new ItemStack(item);
+		return new ItemStack(item("space_suit_helmet"));
 	}
 
 	public static ItemStack tankStack() {
-		Item item = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "oxygen_tank"));
-		return new ItemStack(item);
+		return new ItemStack(item("oxygen_tank"));
 	}
 
 	public static boolean hazardous(ServerLevel level) {
@@ -58,19 +66,69 @@ public final class OxygenManager {
 	}
 
 	public static boolean hasHelmet(ServerPlayer player) {
-		ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
-		return !head.isEmpty() && BuiltInRegistries.ITEM.getKey(head.getItem()).equals(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "space_suit_helmet"));
+		return held(player.getItemBySlot(EquipmentSlot.HEAD), "space_suit_helmet");
 	}
 
-	public static boolean hasTank(ServerPlayer player) {
-		Item tank = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "oxygen_tank"));
+	/** Best reserve in the inventory (lowest damage), or null when there is no reserve item. */
+	public static ItemStack bestTank(ServerPlayer player) {
+		Item tank = item("oxygen_tank");
+		ItemStack best = null;
 		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
 			ItemStack stack = player.getInventory().getItem(i);
 			if (!stack.isEmpty() && stack.getItem() == tank) {
-				return true;
+				if (best == null || stack.getDamageValue() < best.getDamageValue()) {
+					best = stack;
+				}
 			}
 		}
-		return false;
+		return best;
+	}
+
+	public static int tankCharge(ServerPlayer player) {
+		ItemStack tank = bestTank(player);
+		if (tank == null) return 0;
+		return Math.max(0, tank.getMaxDamage() - tank.getDamageValue());
+	}
+
+	public static int tankMax(ServerPlayer player) {
+		ItemStack tank = bestTank(player);
+		return tank == null ? TANK_MAX : tank.getMaxDamage();
+	}
+
+	public static boolean hasTank(ServerPlayer player) {
+		return tankCharge(player) > 0;
+	}
+
+	/** Refills the first reserve in the inventory with one ice (oxygen generator interaction). */
+	public static boolean refillAtGenerator(ServerPlayer player) {
+		ItemStack tank = bestTank(player);
+		if (tank == null) {
+			player.sendSystemMessage(Component.literal("Aucune réserve d'oxygène dans l'inventaire."));
+			return false;
+		}
+		if (tank.getDamageValue() == 0) {
+			player.sendSystemMessage(Component.literal("La réserve d'oxygène est déjà pleine."));
+			return false;
+		}
+		Item ice = net.minecraft.world.item.Items.ICE;
+		boolean consumed = false;
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			ItemStack stack = player.getInventory().getItem(i);
+			if (!stack.isEmpty() && stack.getItem() == ice) {
+				stack.shrink(1);
+				consumed = true;
+				break;
+			}
+		}
+		if (!consumed) {
+			player.sendSystemMessage(Component.literal("Il faut 1 Glace pour remplir la réserve d'oxygène."));
+			return false;
+		}
+		tank.setDamageValue(0);
+		player.sendSystemMessage(Component.literal("Réserve d'oxygène remplie (1 Glace consommée)."));
+		SpaceCubism.LOGGER.info("POC OXYGEN_REFILL player={} charge={} max={} ice_consumed=true", player.getGameProfile().name(),
+			tankCharge(player), tankMax(player));
+		return true;
 	}
 
 	public static int air(ServerPlayer player) {
@@ -90,6 +148,8 @@ public final class OxygenManager {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			ServerLevel level = player.level();
 			boolean hazardous = hazardous(level);
+			ItemStack tank = bestTank(player);
+			int tankCap = tank == null ? TANK_MAX : tank.getMaxDamage();
 			boolean protectedAir = hasHelmet(player) && hasTank(player);
 			int air = air(player);
 			if (!hazardous || protectedAir) {
@@ -98,6 +158,15 @@ public final class OxygenManager {
 				air = Math.max(0, air - DRAIN_PER_SECOND);
 			}
 			setAir(player, air);
+			if (hazardous && protectedAir && logicNow && tank != null) {
+				int nextDamage = Math.min(tank.getMaxDamage(), tank.getDamageValue() + DRAIN_PER_SECOND);
+				tank.setDamageValue(nextDamage);
+				int charge = Math.max(0, tank.getMaxDamage() - nextDamage);
+				if (charge == 0) {
+					player.sendSystemMessage(Component.literal("Réserve d'oxygène vide ! Rechargez-la au générateur d'oxygène."));
+					SpaceCubism.LOGGER.info("POC OXYGEN_TANK_EMPTY player={} charge=0 max={}", player.getGameProfile().name(), tank.getMaxDamage());
+				}
+			}
 			if (hazardous && !protectedAir && air <= 0 && hurtNow && player.isAlive()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().drown(), DAMAGE);
 				player.sendSystemMessage(Component.literal("Oxygène épuisé ! Mettez un casque spatial et une réserve d'oxygène."));
@@ -109,13 +178,14 @@ public final class OxygenManager {
 				player.sendOverlayMessage(Component.literal("Oxygène faible : " + (air * 100 / MAX_AIR) + "% — casque et réserve d'oxygène requis"));
 			}
 			if (logNow) {
+				int charge = tankCharge(player);
 				String state = !hazardous ? "SAFE_AIR" : protectedAir ? "PROTECTED" : air <= 0 ? "EMPTY" : "DRAIN";
-				SpaceCubism.LOGGER.info("POC OXYGEN player={} dim={} air={} max={} protected={} hazardous={} helmet={} tank={} hp={} state={}",
+				SpaceCubism.LOGGER.info("POC OXYGEN player={} dim={} air={} max={} protected={} hazardous={} helmet={} tank={} charge={}/{} hp={} state={}",
 					player.getGameProfile().name(), level.dimension().identifier(), air, MAX_AIR, protectedAir, hazardous,
-					hasHelmet(player), hasTank(player), player.getHealth(), state);
+					hasHelmet(player), hasTank(player), charge, tankCap, player.getHealth(), state);
 			}
 			if (syncNow) {
-				ServerPlayNetworking.send(player, new OxygenPayload(air, MAX_AIR, protectedAir, hazardous));
+				EnvironmentManager.send(player, air, protectedAir, hazardous);
 			}
 		}
 		saveTicks++;
@@ -125,15 +195,20 @@ public final class OxygenManager {
 		}
 	}
 
+	public static void send(ServerPlayer player) {
+		ServerLevel level = player.level();
+		EnvironmentManager.send(player, air(player), hasHelmet(player) && hasTank(player), hazardous(level));
+	}
+
 	public static int status(ServerPlayer player, int refill) {
 		if (refill > 0) {
 			setAir(player, refill);
 		}
 		ServerLevel level = player.level();
 		int air = air(player);
-		SpaceCubism.LOGGER.info("POC OXYGEN_STATUS player={} dim={} air={} max={} protected={} hazardous={} helmet={} tank={}",
+		SpaceCubism.LOGGER.info("POC OXYGEN_STATUS player={} dim={} air={} max={} protected={} hazardous={} helmet={} tank={} charge={}/{}",
 			player.getGameProfile().name(), level.dimension().identifier(), air, MAX_AIR, hasHelmet(player) && hasTank(player),
-			hazardous(level), hasHelmet(player), hasTank(player));
+			hazardous(level), hasHelmet(player), hasTank(player), tankCharge(player), tankMax(player));
 		return air;
 	}
 
@@ -182,5 +257,10 @@ public final class OxygenManager {
 
 	public static void saveQuit(ServerPlayer player) {
 		save(player.level().getServer());
+	}
+
+	// Kept for callers that only need the display helper.
+	static boolean isSuitPiece(ItemStack stack, String name) {
+		return held(stack, name);
 	}
 }

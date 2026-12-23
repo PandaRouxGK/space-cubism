@@ -46,6 +46,7 @@ public class SpaceCubism implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(OxygenPayload.TYPE, OxygenPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(PlayerGravity::serverTick);
 		ServerTickEvents.END_SERVER_TICK.register(OxygenManager::tick);
+		ServerTickEvents.END_SERVER_TICK.register(EnvironmentManager::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(OxygenManager::load);
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> OxygenManager.saveQuit(handler.player));
 		FabricSablePrePhysicsTickEvent.EVENT.register(VesselPoc::landingPhysicsTick);

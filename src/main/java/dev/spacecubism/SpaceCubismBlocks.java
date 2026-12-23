@@ -18,7 +18,11 @@ public final class SpaceCubismBlocks {
 	public static final Block THRUSTER = block("thruster", new ThrusterBlock(properties("thruster")));
 	public static final Item THRUSTER_ITEM = item(THRUSTER);
 	public static final Item SPACE_SUIT_HELMET = simpleItem("space_suit_helmet", 1);
-	public static final Item OXYGEN_TANK = simpleItem("oxygen_tank", 1);
+	public static final Item REINFORCED_SUIT = simpleItem("reinforced_suit", 1);
+	public static final Item THERMAL_INSULATION = simpleItem("thermal_insulation", 1);
+	public static final Item OXYGEN_TANK = durableItem("oxygen_tank", OxygenManager.TANK_MAX);
+	public static final Block OXYGEN_GENERATOR = block("oxygen_generator", new OxygenGeneratorBlock(properties("oxygen_generator")));
+	public static final Item OXYGEN_GENERATOR_ITEM = item(OXYGEN_GENERATOR);
 	public static final BlockEntityType<ThrusterBlockEntity> THRUSTER_ENTITY = Registry.register(
 		BuiltInRegistries.BLOCK_ENTITY_TYPE,
 		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "thruster"),
@@ -43,6 +47,12 @@ public final class SpaceCubismBlocks {
 			BuiltInRegistries.ITEM, id,
 			new BlockItem(block, new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix())
 		);
+	}
+
+	private static Item durableItem(String name, int durability) {
+		Identifier id = Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, name);
+		return Registry.register(BuiltInRegistries.ITEM, id,
+			new Item(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).stacksTo(1).durability(durability)));
 	}
 
 	private static Item simpleItem(String name, int maxStack) {

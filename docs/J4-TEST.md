@@ -169,3 +169,76 @@ Captures : [oxygen-hud-danger.png](oxygen-hud-danger.png) (air 0 %, HUD danger e
 [oxygen-hud-protected.png](oxygen-hud-protected.png) (100 %, casque + réserve, PV pleins).
 Limites de la tranche : la réserve n'est pas encore consommée (elle sert de condition de survie), un seul
 casque requis, Overworld seul testé comme air respirable, Mars non rejoué, température/pression/radiation/sas à venir.
+
+
+## 8. Suite J4 — réserve consommable, Mars, température et pression
+
+Tests sur serveur dédié (monde `spacej4run`, port 26017) avec un seul client `Dev` (instance
+`test/cubism-sable-2641`). Logs : `test/cubism-sable-2641/j4-suite-server.log`, `j4-suite-client.log`.
+Aucun test à deux clients dans cette suite (consigne RAM respectée).
+
+### 8.1 Réserve d'oxygène consommable et générateur d'oxygène
+
+- `oxygen_tank` a une durabilité de 300 (`TANK_MAX`). Sous casque, en milieu sans air, la réserve se vide de
+  20/s (15 s). À 0 elle ne protège plus : l'air baisse, puis les dégâts arrivent.
+- Bloc `space_cubism:oxygen_generator` : clic droit avec une réserve dans l'inventaire et 1 Glace : la réserve
+  revient à 300/300 et la Glace est consommée (`POC OXYGEN_REFILL ... ice_consumed=true`).
+- Le HUD affiche la réserve réelle (`Réserve [███░░] 60%`) alimentée par `OxygenPayload` (tank_charge/tank_max).
+- Cycle prouvé (`j4-suite-server.log`) :
+
+```
+POC OXYGEN player=Dev dim=space_cubism:luna air=200 ... protected=true ... charge=300/300 hp=20.0 state=PROTECTED
+POC OXYGEN player=Dev dim=space_cubism:luna air=200 ... protected=true ... charge=60/300 ... state=PROTECTED
+POC OXYGEN_TANK_EMPTY player=Dev charge=0 max=300
+POC OXYGEN player=Dev dim=space_cubism:luna air=160 ... protected=false ... charge=0/300 hp=20.0 state=DRAIN
+POC OXYGEN_HURT player=Dev dim=space_cubism:luna air=0 damage=4.0 hurt=true hp=7.500001
+POC OXYGEN_REFILL player=Dev charge=300 max=300 ice_consumed=true
+POC OXYGEN player=Dev dim=space_cubism:luna air=200 ... protected=true ... charge=40/300 hp=20.0 state=PROTECTED
+```
+
+Captures : [oxygen-reserve-mid.png](oxygen-reserve-mid.png) (réserve en baisse),
+[oxygen-reserve-empty.png](oxygen-reserve-empty.png) (réserve 0 %, air en baisse), [oxygen-reserve-refilled.png](oxygen-reserve-refilled.png).
+Le HUD client suit la réserve : `Oxygène [...] 90% | Réserve [░░░░░░░░░░] 0% ...` puis `Réserve [██████████] 100%`.
+
+### 8.2 Mars : atterrissage et air/oxygène
+
+- Atterrissage rejoué : `POC LANDED dim=space_cubism:mars ... y=47.53 vy=0.05 speed=0.05 ... result=PASS`,
+  `POC VELOCITY_CONSERVED dim=space_cubism:mars before=28.98 mapped=28.98 same_magnitude=true`.
+- Air/oxygène sur Mars (même code `hazardous`, température -60 °C, pression 0.02 atm) :
+
+```
+POC ENV player=Dev dim=space_cubism:mars temp_c=-60 pressure_milli=20 thermal_protected=true ... cold_hazard=false
+POC OXYGEN player=Dev dim=space_cubism:mars air=20 ... helmet=false tank=false charge=0/300 hp=20.0 state=DRAIN
+POC OXYGEN player=Dev dim=space_cubism:mars air=0 ... state=EMPTY
+POC OXYGEN_HURT player=Dev dim=space_cubism:mars air=0 damage=4.0 hurt=true hp=7.333335
+POC OXYGEN_HURT player=Dev dim=space_cubism:mars air=0 damage=4.0 hurt=true hp=1.3333349
+POC OXYGEN_HURT player=Dev dim=space_cubism:mars air=0 damage=4.0 hurt=true hp=0.0
+```
+
+Captures : [mars-oxygen-protected.png](mars-oxygen-protected.png) et [mars-oxygen-danger.png](mars-oxygen-danger.png).
+
+### 8.3 Température et pression
+
+Seuils lisibles (`EnvironmentManager`) : froid si température ≤ -40 °C ; pression mortelle si > 1,05 atm.
+Luna : -130 °C, 0 atm. Mars : -60 °C, 0,02 atm. Vénus : 460 °C, 1,29 atm. Overworld : 15 °C, 1,00 atm.
+
+- **Luna, froid** : sans `thermal_insulation` (slot jambes ou inventaire), 2 dégâts toutes les 2 s après 3 s
+  d'exposition, message « Froid extrême (-130 °C) : portez l'isolation thermique. ».
+  Preuve : `POC ENV_COLD_HURT player=Dev dim=space_cubism:luna temp_c=-130 damage=2.0 hurt=true hp=13.499998 thermal=false`
+  puis HP 12,5, 10,5. Avec l'isolation : `thermal_protected=true cold_hazard=false`, aucun `ENV_COLD_HURT`.
+  Captures : [luna-cold-danger.png](luna-cold-danger.png), [luna-cold-protected.png](luna-cold-protected.png).
+- **Vénus, pression** : sans `reinforced_suit` (slot poitrine ou inventaire), 6 dégâts par seconde, message
+  « Pression mortelle (1.29 atm) : portez la combinaison renforcée. ». Mort en 4 s :
+  `POC ENV_PRESSURE_HURT player=Dev dim=space_cubism:venus pressure_milli=1290 damage=6.0 hurt=true hp=14.0 reinforced=false`
+  puis 9,5 → 4,3 → 0. Avec la combinaison renforcée : `pressure_protected=true pressure_hazard=false`, HP 20 stable.
+  Captures : [venus-pressure-danger.png](venus-pressure-danger.png),
+  [venus-pressure-protected.png](venus-pressure-protected.png).
+- HUD : `T -130°C | P 0.00 atm (froid : isolation requise)` / `(isolé)`, `T 460°C | P 1.29 atm (pression : combinaison renforcée requise)` / `(combinaison renforcée)`, journalisé `POC ENV_HUD`.
+- Limites : pas de dégât de chaleur sur Vénus dans cette tranche (seule la pression y agit), pas de dégât de
+  basse pression sur Mars, pas de radiation ni de sas, la réserve d'oxygène continue de se vider sous casque
+  même en créatif.
+
+### 8.4 Sub-level Sable en rotation
+
+Non fait : aucune commande de couple n'a été ajoutée et le chemin `getTrackingSubLevel` de `targetUp` reste
+non prouvé en jeu. À garder dans le reste.

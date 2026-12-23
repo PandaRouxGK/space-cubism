@@ -3,33 +3,47 @@ package dev.spacecubism;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** Simple oxygen HUD: an action bar with a text bar, drawn from the server-synchronized air value. */
+/** Simple HUD: action bar with air, real oxygen reserve level, temperature and pressure. */
 public final class OxygenManagerClient {
-	private static int lastAir = -1;
-	private static boolean lastProtected;
-	private static boolean lastHazardous;
-
 	private OxygenManagerClient() {}
 
-	public static void onPayload(Minecraft client, OxygenPayload payload) {
-		lastAir = payload.air();
-		lastProtected = payload.protectedAir();
-		lastHazardous = payload.hazardous();
-		int percent = payload.maxAir() <= 0 ? 0 : (payload.air() * 100) / payload.maxAir();
-		int filled = payload.maxAir() <= 0 ? 0 : (payload.air() * 10) / payload.maxAir();
-		String bar = "Oxygène [" + "█".repeat(filled) + "░".repeat(10 - filled) + "] " + percent + "%";
-		if (!payload.hazardous()) {
+	private static String bar(int value, int max) {
+		if (max <= 0) return "░░░░░░░░░░";
+		int filled = Math.max(0, Math.min(10, (value * 10) / max));
+		return "█".repeat(filled) + "░".repeat(10 - filled);
+	}
+
+	public static void onPayload(Minecraft client, OxygenPayload p) {
+		int airPct = p.maxAir() <= 0 ? 0 : (p.air() * 100) / p.maxAir();
+		int tankPct = p.tankMax() <= 0 ? 0 : (p.tankCharge() * 100) / p.tankMax();
+		String bar = "Oxygène [" + bar(p.air(), p.maxAir()) + "] " + airPct + "%"
+			+ " | Réserve [" + bar(p.tankCharge(), p.tankMax()) + "] " + tankPct + "%";
+		if (!p.hazardous()) {
 			bar += " (air respirable)";
-		} else if (payload.protectedAir()) {
+		} else if (p.protectedAir()) {
 			bar += " (casque + réserve)";
 		} else {
 			bar += " (DANGER : casque et réserve requis)";
 		}
+		bar += String.format(java.util.Locale.ROOT, " | T %d°C | P %.2f atm", p.tempC(), p.pressureMilli() / 1000.0);
+		if (p.tempC() <= EnvironmentManager.COLD_LIMIT_C && !p.thermalProtected()) {
+			bar += " (froid : isolation requise)";
+		} else if (p.tempC() <= EnvironmentManager.COLD_LIMIT_C) {
+			bar += " (isolé)";
+		}
+		if (p.pressureMilli() > EnvironmentManager.PRESSURE_LIMIT_MILLI && !p.pressureProtected()) {
+			bar += " (pression : combinaison renforcée requise)";
+		} else if (p.pressureMilli() > EnvironmentManager.PRESSURE_LIMIT_MILLI) {
+			bar += " (combinaison renforcée)";
+		}
 		if (client.player != null) {
 			client.player.sendOverlayMessage(Component.literal(bar));
 		}
-		SpaceCubism.LOGGER.info("POC OXYGEN_HUD player={} air={} max={} protected={} hazardous={} text={}",
-			client.player == null ? "?" : client.player.getGameProfile().name(), payload.air(), payload.maxAir(),
-			payload.protectedAir(), payload.hazardous(), bar);
+		SpaceCubism.LOGGER.info("POC OXYGEN_HUD player={} air={} max={} protected={} hazardous={} tank_charge={} tank_max={} text={}",
+			client.player == null ? "?" : client.player.getGameProfile().name(), p.air(), p.maxAir(),
+			p.protectedAir(), p.hazardous(), p.tankCharge(), p.tankMax(), bar);
+		SpaceCubism.LOGGER.info("POC ENV_HUD player={} temp_c={} pressure_milli={} thermal_protected={} pressure_protected={}",
+			client.player == null ? "?" : client.player.getGameProfile().name(), p.tempC(), p.pressureMilli(),
+			p.thermalProtected(), p.pressureProtected());
 	}
 }
