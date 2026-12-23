@@ -21,5 +21,7 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   seulement, transfert réel en secours pour l'instant. Voir PLAN.md §2.7.
 - J4 (en cours) : gravité joueur lissée et diffusée à tous les clients (`GravityFramePayload`), mesure d'orbite
   `/spacecubism orbit measure`, quêtes (`/spacecubism quest`), aide machines `/spacecubism help` + plugin EMI
-  (4 machines, 8 recettes), atterrissages Mars et Vénus à 0,05 m/s. Voir [docs/J4-TEST.md](docs/J4-TEST.md).
+  (4 machines, 8 recettes), atterrissages Mars et Vénus à 0,05 m/s, Luna freinée à 0,01 m/s, gravité vue par
+  un second joueur en serveur dédié, première tranche survie air/oxygène (casque + réserve, dégâts et HUD).
+  Voir [docs/J4-TEST.md](docs/J4-TEST.md).
 - Licence : MIT (voir [LICENSE](LICENSE)).

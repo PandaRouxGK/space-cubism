@@ -74,7 +74,7 @@ EMI officiel installé : `jars-26.4/emi-2.0.0+26.4.1+fabric.jar` copié dans `te
 ## 5. Livraison
 
 - Jar : `mods/space-cubism/build/libs/space-cubism-0.1.0.jar`
-  SHA-256 : `e21dc17ef7925bc970e18424754eeb1cd8ed203249b641ee06a0aefae0214814`
+  SHA-256 (J4 complet) : voir le récap du commit ; l'ancien jar était `e21dc17e…`.
 - Recette : `./gradlew build` PASS.
 
 ## 6. Ce qui reste
@@ -84,3 +84,88 @@ EMI officiel installé : `jars-26.4/emi-2.0.0+26.4.1+fabric.jar` copié dans `te
 - J4 survie complète : `EnvironmentData` par planète, HUD air/pression/température, combinaison, réservoir d'air,
   sas/coque, décompression, radiation, gravité par planète sur les joueurs et sub-levels (au-delà de la seule
   orientation lissée), puis J5 pilotage/sas/accostage/ambiance.
+
+
+## 7. Suite J4 — deux clients, Luna, air/oxygène
+
+### 7.1 Gravité vue par l'autre joueur (serveur dédié, deux clients)
+
+Serveur dédié sur `127.0.0.1:26017` (monde `spacej4run` copié, mods cubism/sable/fabric-api/space-cubism),
+deux clients : `Dev` (instance `test/cubism-sable-2641`) et `Bob` (instance `test/cubism-sable-2641-b`,
+port RPC 26004). Les deux sont téléportés sur Luna. `Dev` va au bord (`tp @s 650 60 0.5`).
+Logs : `test/cubism-sable-2641/j4-server-two-clients.log`, `j4-client-b-remote.log`.
+
+Serveur (`observers=2`) :
+
+```
+POC GRAVITY_SMOOTH player=Dev entity=54 up=(0.996, 0.092, 0.000) target=(0.999, 0.053, 0.000) remaining_angle=2.235 observers=2
+POC GRAVITY_SMOOTH player=Dev entity=54 up=(0.996, 0.086, 0.000) target=(0.999, 0.053, 0.000) remaining_angle=1.877 observers=2
+```
+
+Client de Bob (autre joueur, `GRAVITY_CLIENT_REMOTE`) :
+
+```
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.185, 0.983, 0.000) prev=(-, -, -)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.353, 0.935, 0.000) prev=(0.185, 0.983, 0.000)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.498, 0.867, 0.000) prev=(0.353, 0.935, 0.000)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.618, 0.787, 0.000) prev=(0.498, 0.867, 0.000)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.712, 0.702, 0.000) prev=(0.618, 0.787, 0.000)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.785, 0.620, 0.000) prev=(0.712, 0.702, 0.000)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.840, 0.543, 0.000) prev=(0.785, 0.620, 0.000)
+POC GRAVITY_CLIENT_REMOTE entity=54 up=(0.881, 0.473, 0.000) prev=(0.840, 0.543, 0.000)
+```
+
+Bob reçoit donc la rotation progressive de Dev (entité 54), pas seulement Dev dans son propre log.
+Limite : le cas sub-level Sable en rotation n'a pas été rejoué (pas de commande de couple ajoutée) ;
+le chemin `getTrackingSubLevel` reste celui déjà branché dans `targetUp`.
+
+### 7.2 Luna sans atmosphère : freinage final
+
+Ajout d'une rétro-poussée finale (`VesselPoc.landingPhysicsTick`, même carburant du thruster) : sous 30 blocs
+du sol et en descente, poussée opposée à la gravité, consommation `FUEL_PER_SECOND`, limitée par la poussée max.
+Log `test/cubism-sable-2641/j4-luna.log` :
+
+```
+POC DESCEND tick=10 y=118.07 vy=-65.69 speed=65.69 rest=0.00 g=4.20 pressure=0.00
+POC DESCEND tick=20 y=84.75 vy=-67.46 speed=67.46 rest=0.00 g=4.20 pressure=0.00
+POC DESCEND tick=30 y=66.52 vy=0.00 speed=0.00 rest=5.00 g=4.20 pressure=0.00
+...
+POC LANDED dim=space_cubism:luna uuid=8b4c8245-c828-4d85-badc-e2f2acfb7ba9 same_uuid=true y=65.27 vy=-0.01 speed=0.01 mass=37.0 fuel=10182.70 ticks=196 result=PASS
+```
+
+L'impact sec à 67 m/s est corrigé : vitesse résiduelle **0,01 m/s** (même ordre que Mars/Vénus à 0,05 m/s),
+vitesse conservée au transfert 64,02 → 64,02.
+
+### 7.3 Tranche air et oxygène
+
+- Items : `space_cubism:space_suit_helmet` (casque, à mettre en `armor.head`) et `space_cubism:oxygen_tank`
+  (réserve, dans l'inventaire).
+- `OxygenManager` : Luna, Mars, Vénus et espace sont sans air respirable. Sans casque ET réserve : l'air baisse
+  de 20/s (200 max, 10 s), puis 4 dégâts (2 cœurs) toutes les 2 s avec le message
+  « Oxygène épuisé ! Mettez un casque spatial et une réserve d'oxygène. ». Avec casque + réserve : air remis à
+  200 et aucun dégât. Overworld : air respirable, pas de dégât. Air sauvegardé dans `space_cubism_oxygen.nbt`.
+- HUD client : barre texte dans l'action bar (ex. `Oxygène [██████████] 100% (casque + réserve)` ou
+  `Oxygène [░░░░░░░░░░] 0% (DANGER : casque et réserve requis)`), alimentée par `OxygenPayload` (toutes les 10 ticks).
+- Commandes : `/spacecubism oxygen` (état) et `/spacecubism oxygen fill` (remplit l'air).
+- Preuve serveur + client (serveur dédié, `Dev` sur Luna en survie, `j4-server-two-clients.log`, `j4-client-a-hud.log`) :
+
+```
+POC OXYGEN player=Dev dim=space_cubism:luna air=60 ... hp=20.0 state=DRAIN
+POC OXYGEN player=Dev dim=space_cubism:luna air=0 ... hp=14.500001 state=EMPTY
+POC OXYGEN_HURT player=Dev dim=space_cubism:luna air=0 damage=4.0 hurt=true hp=11.000001
+POC OXYGEN_HURT ... hp=7.500002
+POC OXYGEN_HURT ... hp=3.500002
+POC OXYGEN_HURT ... hp=0.5000019
+ ```
+
+ Avec casque + réserve :
+
+```
+POC OXYGEN player=Dev dim=space_cubism:luna air=200 max=200 protected=true hazardous=true helmet=true tank=true hp=20.0 state=PROTECTED
+POC OXYGEN_HUD player=Dev air=200 max=200 protected=true hazardous=true text=Oxygène [██████████] 100% (casque + réserve)
+```
+
+Captures : [oxygen-hud-danger.png](oxygen-hud-danger.png) (air 0 %, HUD danger et messages) et
+[oxygen-hud-protected.png](oxygen-hud-protected.png) (100 %, casque + réserve, PV pleins).
+Limites de la tranche : la réserve n'est pas encore consommée (elle sert de condition de survie), un seul
+casque requis, Overworld seul testé comme air respirable, Mars non rejoué, température/pression/radiation/sas à venir.

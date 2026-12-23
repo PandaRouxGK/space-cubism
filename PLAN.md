@@ -262,8 +262,10 @@ MIT, ce plan. Pas de code de mod.
 ### J4 — Survie : oxygène, pression, température, gravité, radiation (EN COURS, voir docs/J4-TEST.md)
 Fait : gravité joueur lissée + diffusée aux observateurs, orbites mesurées (`orbit measure`), quêtes quotidiennes/
 hebdomadaires, aide machines + plugin EMI, atterrissages Mars/Vénus à 0,05 m/s. Reste : survie (air, pression,
-température, combinaison, sas, radiation), preuve de gravité à deux clients et sur sub-level Sable, Luna sans
-atmosphère.
+température, combinaison, sas, radiation), gravité lissée sur sub-level Sable en rotation, consommation de la
+réserve d'oxygène et Mars en air rasant. Fait depuis : preuve à deux clients sur serveur dédié (observateur `GRAVITY_CLIENT_REMOTE`), atterrissage Luna
+freiné à 0,01 m/s, tranche air/oxygène.
+
 - `EnvironmentData` par planète + HUD (air, pression, température).
 - Combinaison, réservoir d'air, oxygène dans le vaisseau (sas, coque), décompression, dégâts.
 - Gravité par planète appliquée aux joueurs et aux sub-levels.
