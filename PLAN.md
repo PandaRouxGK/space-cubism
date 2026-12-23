@@ -216,14 +216,13 @@ Planètes additionnelles (Mars, Vénus, géante gazeuse, etc.), réglages de bal
 
 ## 4. Ce qui appartient à Killian / ce que je propose par défaut
 
-**À Killian :**
-- Nom du mod et namespace (`space_cubism` ?), nom du style/preset de planètes.
-- Nombre et noms des planètes, tailles des cubes, distances et durées de trajet.
-- Ambiance visuelle : planètes-cubes stylisées vs sphères, couleurs, musique.
-- Niveau de réalisme de la survie (combinaison obligatoire ? radiation active ?) et difficulté.
-- Vitesse de croisière et échelle de temps (attente réelle ou accélérée).
+**Validé par Killian le 23 décembre 2026 :**
+- Nom, namespace `space_cubism`, Overworld + Luna, Mars, Vénus, dimensions `space_cubism:luna`, `mars`, `venus`, `space`.
+- Attente réelle du trajet, avec une option d'accélération du temps.
+- Survie complète dès le J4 : oxygène, pression, température, gravité, radiation, combinaison, sas et réservoirs.
+- Planètes vues comme des cubes colorés, style Cubism, avec couleurs et brouillards par planète.
 
-**Valeurs proposées par défaut (à modifier librement) :**
+**Valeurs par défaut, modifiables plus tard :**
 - Overworld + 3 planètes : `luna` (Tiny, 0 g, pas d'atmosphère), `mars` (Small, 0.38 g, atmosphère fine),
   `venus` (Small, 0.9 g, atmosphère dense, chaude). Dimensions `space_cubism:luna`, `mars`, `venus`.
 - Dimensions supplémentaires : `space_cubism:space`.
