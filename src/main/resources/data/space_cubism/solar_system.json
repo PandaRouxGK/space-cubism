@@ -5,27 +5,27 @@
 		{
 			"dimension": "space_cubism:luna",
 			"orbital_radius": 50000.0,
-			"period_seconds": 600.0,
+			"period_seconds": 6000.0,
 			"phase_degrees": 0.0,
-			"mass_kg": 2.32e15,
+			"mass_kg": 2320000000000000.0,
 			"cube_radius": 192.0,
 			"surface_gravity": 4.2
 		},
 		{
 			"dimension": "space_cubism:mars",
 			"orbital_radius": 150000.0,
-			"period_seconds": 3118.0,
+			"period_seconds": 31177.0,
 			"phase_degrees": 90.0,
-			"mass_kg": 3.48e15,
+			"mass_kg": 3480000000000000.0,
 			"cube_radius": 192.0,
 			"surface_gravity": 6.3
 		},
 		{
 			"dimension": "space_cubism:venus",
 			"orbital_radius": 400000.0,
-			"period_seconds": 13576.0,
+			"period_seconds": 135765.0,
 			"phase_degrees": 180.0,
-			"mass_kg": 4.92e15,
+			"mass_kg": 4920000000000000.0,
 			"cube_radius": 192.0,
 			"surface_gravity": 8.9
 		}

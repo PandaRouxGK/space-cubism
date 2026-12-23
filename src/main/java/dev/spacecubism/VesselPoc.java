@@ -48,8 +48,9 @@ public final class VesselPoc {
 	private static final double TICK_SECONDS = 0.05;
 	private static final double SPACE_Y = 100.5;
 	/** Arrival when the simulated ship gets this close (blocks) to the planet orbital position. */
-	private static final double CAPTURE_RADIUS = 260.0;
+	private static final double CAPTURE_RADIUS = 500.0;
 	private static final double MAX_SUBSTEP = 0.25;
+	private static final double MAX_STEP_DISTANCE = 20.0;
 
 	private static double targetRadius(ResourceKey<Level> dim) {
 		return SolarSystemData.body(dim).map(SolarSystemData.Body::orbitalRadius).orElse(50_000.0);
@@ -70,7 +71,7 @@ public final class VesselPoc {
 	// Simulated flight state in the space frame (position in blocks, velocity in blocks/s).
 	private static final Vector3d simPos = new Vector3d();
 	private static final Vector3d simVel = new Vector3d();
-	private static long simGameTime;
+	private static double simGameTime;
 	private static boolean arrived;
 	private static double restTicks;
 	private static int logTicks;
@@ -311,7 +312,7 @@ public final class VesselPoc {
 		distance = targetRadius(targetDim);
 		progress = 0.0;
 		arrived = false;
-		long now = space.getGameTime();
+		double now = space.getGameTime();
 		simGameTime = now;
 		// Leave the planet from its current orbital position (home Overworld = origin of the space frame),
 		// keeping the ship's measured velocity relative to the planet.
@@ -354,7 +355,7 @@ public final class VesselPoc {
 			fmt(warpFactor), useAccel);
 		activeLevel = space;
 		phase = Phase.TRANSIT;
-		startTick = now;
+		startTick = (long) now;
 		logTicks = 0;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (player.level() == source) {
@@ -369,9 +370,7 @@ public final class VesselPoc {
 		ThrusterBlockEntity thruster = ShipTransfer.findThruster(ship);
 		double fuel = thruster == null ? 0.0 : thruster.getFuel();
 		double timeScale = useAccel ? warpFactor : 1.0;
-		double totalDt = TICK_SECONDS * timeScale;
-		int steps = Math.max(1, (int) Math.ceil(totalDt / MAX_SUBSTEP));
-		double h = totalDt / steps;
+		double remaining = TICK_SECONDS * timeScale;
 		SolarSystemData.Body body = SolarSystemData.body(targetDim).orElse(null);
 		if (body == null) {
 			LOGGER.error("POC TRANSIT_FAILED no target body {}", targetDim);
@@ -381,7 +380,10 @@ public final class VesselPoc {
 		arrived = false;
 		double lastThrust = 0.0;
 		double lastGravity = 0.0;
-		for (int i = 0; i < steps && !arrived; i++) {
+		while (remaining > 1.0e-9 && !arrived) {
+			// Adaptive substep: never move more than MAX_STEP_DISTANCE per step, so fast ships cannot skip the planet.
+			double h = Math.min(MAX_SUBSTEP, remaining);
+			h = Math.min(h, MAX_STEP_DISTANCE / Math.max(50.0, simVel.length()));
 			Vector3d targetPos = body.position(simGameTime);
 			Vector3d toTarget = targetPos.sub(simPos, new Vector3d());
 			double dist = toTarget.length();
@@ -390,33 +392,34 @@ public final class VesselPoc {
 				break;
 			}
 			Vector3d dir = toTarget.div(dist, new Vector3d());
-			double speedToward = simVel.dot(dir);
 			double accel = ThrusterBlockEntity.THRUST_ACCEL;
 			Vector3d thrust = new Vector3d();
-			// First two seconds in space: coast with the thruster off to show that vacuum has no friction.
-			boolean burning = fuel > 0.0 && thruster != null && logTicks >= 40;
-			if (burning) {
-				// Autopilot: burn toward the planet, then flip and brake so speed reaches zero at capture radius.
-				double brakingDist = speedToward > 0.0 ? speedToward * speedToward / (2.0 * accel) + CAPTURE_RADIUS : 0.0;
-				if (speedToward > 0.0 && dist <= brakingDist) {
-					thrust.set(dir).negate();
-				} else {
-					thrust.set(dir);
+			double throttle = 0.0;
+			// First second in space: coast with the thruster off to show that vacuum has no friction.
+			boolean canBurn = fuel > 0.0 && thruster != null && logTicks >= 20;
+			if (canBurn) {
+				// Guidance: match the planet's orbital velocity plus a closing speed that reaches zero at capture radius.
+				double closeSpeed = Math.sqrt(2.0 * accel * Math.max(0.0, dist - CAPTURE_RADIUS));
+				Vector3d desiredVel = body.velocity(simGameTime).add(dir.mul(closeSpeed, new Vector3d()));
+				Vector3d dv = desiredVel.sub(simVel, new Vector3d());
+				double dvLen = dv.length();
+				if (dvLen > 0.05) {
+					double magnitude = Math.min(accel, dvLen / h);
+					thrust.set(dv).normalize(magnitude);
+					throttle = Math.min(1.0, dvLen / (accel * h));
 				}
-				thrust.mul(accel);
-				double burnTime = Math.min(h, fuel / ThrusterBlockEntity.FUEL_PER_SECOND);
-				fuel = Math.max(0.0, fuel - ThrusterBlockEntity.FUEL_PER_SECOND * burnTime);
-				lastThrust = accel;
-			} else {
-				lastThrust = 0.0;
+				if (throttle > 0.0) {
+					fuel = Math.max(0.0, fuel - ThrusterBlockEntity.FUEL_PER_SECOND * h * throttle);
+				}
 			}
+			lastThrust = throttle > 0.0 ? ThrusterBlockEntity.THRUST_ACCEL * throttle : 0.0;
 			Vector3d gravity = SolarSystemData.accelerationAt(simPos, simGameTime);
 			lastGravity = gravity.length();
 			Vector3d acceleration = gravity.add(thrust);
 			simVel.fma(h, acceleration);
 			simPos.fma(h, simVel);
-			simGameTime += Math.round(h * 20.0);
-			progress = new Vector3d(simPos).sub(targetPos).negate().length();
+			simGameTime += h * 20.0;
+			remaining -= h;
 			if (new Vector3d(simPos).distance(body.position(simGameTime)) <= CAPTURE_RADIUS) {
 				arrived = true;
 			}
@@ -456,10 +459,12 @@ public final class VesselPoc {
 		Vector3d planet = body.position(simGameTime);
 		Vector3d rel = planet.sub(simPos, new Vector3d());
 		Vector3d inwardDir = rel.lengthSquared() > 1.0e-9 ? rel.normalize() : new Vector3d(0, 1, 0);
-		double inward = simVel.dot(inwardDir);
+		// Planet frame: remove the planet orbital velocity (the planet dimension travels with the planet).
+		Vector3d relativeVel = simVel.sub(body.velocity(simGameTime), new Vector3d());
+		double inward = relativeVel.dot(inwardDir);
 		// Velocity conservation: inward radial speed becomes downward vertical speed, tangential speed stays horizontal.
-		Vector3d mapped = new Vector3d(simVel.x - inwardDir.x * inward, -inward, simVel.z - inwardDir.z * inward);
-		double velocityBefore = simVel.length();
+		Vector3d mapped = new Vector3d(relativeVel.x - inwardDir.x * inward, -inward, relativeVel.z - inwardDir.z * inward);
+		double velocityBefore = relativeVel.length();
 		double fuelBefore = thruster == null ? -1.0 : thruster.getFuel();
 		SubLevelData data = ShipTransfer.detach(space, ship);
 		deleteTransitFile(server, data.uuid());
@@ -481,7 +486,7 @@ public final class VesselPoc {
 			targetDim.identifier(), arrival.getUniqueId(), arrival.getUniqueId().equals(vesselId),
 			arrival.getMassTracker().getMass(), fmt(fuelBefore), fmt(fuelAfter),
 			fmt(arrivalPos.x), fmt(arrivalPos.y), fmt(arrivalPos.z),
-			fmt(simVel.x), fmt(simVel.y), fmt(simVel.z), fmt(mapped.x), fmt(mapped.y), fmt(mapped.z),
+			fmt(relativeVel.x), fmt(relativeVel.y), fmt(relativeVel.z), fmt(mapped.x), fmt(mapped.y), fmt(mapped.z),
 			fmt(actualVelocity.x), fmt(actualVelocity.y), fmt(actualVelocity.z),
 			fmt(velocityBefore), fmt(actualVelocity.length()),
 			Math.abs(velocityBefore - mapped.length()) < 1.0e-3);
@@ -544,7 +549,7 @@ public final class VesselPoc {
 		meta.putDouble("sim_vx", simVel.x);
 		meta.putDouble("sim_vy", simVel.y);
 		meta.putDouble("sim_vz", simVel.z);
-		meta.putLong("sim_game_time", simGameTime);
+		meta.putDouble("sim_game_time", simGameTime);
 		meta.putDouble("warp", warpFactor);
 		meta.putBoolean("accel", useAccel);
 		meta.putString("launch_dim", launchDim.identifier().toString());
@@ -620,7 +625,7 @@ public final class VesselPoc {
 			progress = meta.getDoubleOr("progress", 0.0);
 			warpFactor = Math.max(1.0, meta.getDoubleOr("warp", 100.0));
 			useAccel = meta.getBooleanOr("accel", false);
-			simGameTime = meta.getLongOr("sim_game_time", space.getGameTime());
+			simGameTime = meta.getDoubleOr("sim_game_time", space.getGameTime());
 			simPos.set(meta.getDoubleOr("sim_px", 0.5), meta.getDoubleOr("sim_py", SPACE_Y), meta.getDoubleOr("sim_pz", 0.5));
 			simVel.set(meta.getDoubleOr("sim_vx", 0.0), meta.getDoubleOr("sim_vy", 0.0), meta.getDoubleOr("sim_vz", 0.0));
 			Vec3 pos = new Vec3(simPos.x, simPos.y, simPos.z);

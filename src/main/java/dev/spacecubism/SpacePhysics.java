@@ -53,7 +53,7 @@ public final class SpacePhysics {
 		if (container == null) {
 			return;
 		}
-		long gameTime = level.getGameTime();
+		double gameTime = level.getGameTime();
 		for (ServerSubLevel ship : container.getAllSubLevels()) {
 			if (ship.isRemoved()) {
 				continue;

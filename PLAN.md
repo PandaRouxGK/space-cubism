@@ -171,9 +171,9 @@ Effets sur le joueur (`LivingEntity`/`ServerPlayer.tick`) :
 
 | Planète | Rayon orbital | Période | Phase | Rayon cube | Gravité surface | Masse | Atmosphère |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Luna | 50 000 blocs | 600 s | 0° | 192 blocs | 4,2 m/s² | 2,32e15 kg | aucune (p = 0) |
-| Mars | 150 000 blocs | 3 118 s | 90° | 192 blocs | 6,3 m/s² | 3,48e15 kg | fine (p₀ = 0,1, haut = 260) |
-| Vénus | 400 000 blocs | 13 576 s | 180° | 192 blocs | 8,9 m/s² | 4,92e15 kg | dense (p₀ = 1,2, haut = 400) |
+| Luna | 50 000 blocs | 6 000 s | 0° | 192 blocs | 4,2 m/s² | 2,32e15 kg | aucune (p = 0) |
+| Mars | 150 000 blocs | 31 177 s | 90° | 192 blocs | 6,3 m/s² | 3,48e15 kg | fine (p₀ = 0,1, haut = 260) |
+| Vénus | 400 000 blocs | 135 765 s | 180° | 192 blocs | 8,9 m/s² | 4,92e15 kg | dense (p₀ = 1,2, haut = 400) |
 
 - Périodes cohérentes avec la 3ᵉ loi de Kepler : `T = T_Luna (r / r_Luna)^(3/2)`.
 - Masses : `M = g R² / G` avec `G = 6,674e-11` et `R = 192` blocs (1 bloc = 1 m). Les masses réelles
@@ -239,12 +239,15 @@ MIT, ce plan. Pas de code de mod.
   par le facteur de temps `/spacecubism warp` (défaut 1, option d'accélération uniquement). La poussée est
   celle du thruster (25 m/s², carburant consommé) ; le vaisseau accélère, croisière et freine avec sa
   réserve. Le passage de dimension conserve la vitesse : la composante radiale vers la planète devient la
-  vitesse verticale descendante, la composante tangentielle devient la vitesse horizontale.
+  vitesse verticale descendante, la composante tangentielle devient la vitesse horizontale. Au départ
+  d'une planète, la norme de la vitesse mesurée est conservée et dirigée dans le plan orbital XZ vers
+  la planète cible (injection simplifiée, pas de vitesse orbitale de la planète ajoutée).
 - **Portail IPR prioritaire.** Pour changer de dimension (planète ↔ `space_cubism:space`), le code passe par
   un portail Immersive Portals Revamped (`immersive_portals`) quand le mod est présent : portail construit
   sur la face UP de la planète et dans l'espace à la position orbitale de la planète, entités et sub-levels
   Sable traversent avec leur vitesse. Le désassemblage/réassemblage réel (`ShipTransfer`) reste le secours
-  quand IPR est absent. Le choix est isolé dans une interface `PlanetGate` (IPR ou secours).
+  quand IPR est absent. Le choix est isolé dans `PlanetGate` (`preferredPath()` journalisé en
+  `POC GATE`) ; le lien de portail IPR effectif reste à faire, le transfert réel est utilisé en attendant.
 - **Test en jeu** : lancer depuis l'Overworld, sortir de l'atmosphère (la traînée chute avec la pression),
   couper le thruster dans le vide (la vitesse reste constante), vérifier l'attraction d'une planète proche,
   arriver sur Luna puis Mars en conservant la vitesse, et voir les positions orbitales évoluer selon la

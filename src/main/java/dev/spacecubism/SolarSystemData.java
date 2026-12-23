@@ -30,21 +30,21 @@ public final class SolarSystemData {
 	public record Body(ResourceKey<Level> dimension, double orbitalRadius, double periodSeconds, double phaseRadians,
 					   double massKg, double cubeRadius, double surfaceGravity) {
 		/** Position on its orbit at the given game time (ticks), in the space frame. */
-		public Vector3d position(long gameTime) {
+		public Vector3d position(double gameTime) {
 			double t = gameTime / 20.0;
 			double angle = this.phaseRadians + Math.PI * 2.0 * t / this.periodSeconds;
 			return new Vector3d(this.orbitalRadius * Math.cos(angle), 0.0, this.orbitalRadius * Math.sin(angle));
 		}
 
 		/** Current orbital velocity (derivative of {@link #position(long)}), in blocks/s. */
-		public Vector3d velocity(long gameTime) {
+		public Vector3d velocity(double gameTime) {
 			double t = gameTime / 20.0;
 			double angle = this.phaseRadians + Math.PI * 2.0 * t / this.periodSeconds;
 			double speed = Math.PI * 2.0 * this.orbitalRadius / this.periodSeconds;
 			return new Vector3d(-speed * Math.sin(angle), 0.0, speed * Math.cos(angle));
 		}
 
-		public double currentAngle(long gameTime) {
+		public double currentAngle(double gameTime) {
 			double t = gameTime / 20.0;
 			return this.phaseRadians + Math.PI * 2.0 * t / this.periodSeconds;
 		}
@@ -101,7 +101,7 @@ public final class SolarSystemData {
 	}
 
 	/** Newtonian attraction of all planets at a point of the space frame, in blocks/s^2. */
-	public static Vector3d accelerationAt(Vector3d position, long gameTime) {
+	public static Vector3d accelerationAt(Vector3d position, double gameTime) {
 		ensureLoaded();
 		Vector3d result = new Vector3d();
 		double minSq = softening * softening;
