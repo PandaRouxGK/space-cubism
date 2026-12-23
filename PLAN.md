@@ -165,6 +165,28 @@ Effets sur le joueur (`LivingEntity`/`ServerPlayer.tick`) :
 - **Changement de planète** : le brouillard et la couleur du ciel dépendent de la dimension cible ; la
   dimension de chaque planète porte ses propres `attributes` (`minecraft:visual/fog_color`, `sky_color`).
 
+### 2.7 Système solaire réaliste : données, formules et constantes
+
+`SolarSystemData` (JSON `data/space_cubism/solar_system.json`) :
+
+| Planète | Rayon orbital | Période | Phase | Rayon cube | Gravité surface | Masse | Atmosphère |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Luna | 50 000 blocs | 600 s | 0° | 192 blocs | 4,2 m/s² | 2,32e15 kg | aucune (p = 0) |
+| Mars | 150 000 blocs | 3 118 s | 90° | 192 blocs | 6,3 m/s² | 3,48e15 kg | fine (p₀ = 0,1, haut = 260) |
+| Vénus | 400 000 blocs | 13 576 s | 180° | 192 blocs | 8,9 m/s² | 4,92e15 kg | dense (p₀ = 1,2, haut = 400) |
+
+- Périodes cohérentes avec la 3ᵉ loi de Kepler : `T = T_Luna (r / r_Luna)^(3/2)`.
+- Masses : `M = g R² / G` avec `G = 6,674e-11` et `R = 192` blocs (1 bloc = 1 m). Les masses réelles
+  (10²²–10²⁴ kg) donneraient des distances orbitales irréalisables dans Minecraft ; on compresse donc la
+  masse (planètes « denses ») tout en gardant la loi de Newton et les gravités de surface voulues.
+- Attraction : `a = Σ G M_i (p_i - p) / max(|p_i - p|, 16)³`, sommée sur toutes les planètes.
+- Traînée : `F = -½ ρ C_d A v |v|`, `ρ = 1,225 × pression Sable`, `C_d = 0,8`, `A = 9 m²`.
+- Temps : `θ(t) = phase + 2π t / période`, with `t` in secondes (ticks / 20) ; `/spacecubism warp`
+  multiplie seulement le pas d'intégration du vaisseau du joueur (option d'accélération), pas les orbites.
+- Simplifications : orbites circulaires coplanaires (plan XZ), pas d'attraction du soleil, pas de
+  relativité, pas de rotation propre, pas de collisions entre planètes, portail IPR prioritaire quand il est
+  disponible (sinon transfert de secours).
+
 ## 3. Jalons livrables
 
 Chaque jalon est testable en jeu, avec un seul client Minecraft à la fois (XMX 4G max via `CUBISM_XMX`,
@@ -184,20 +206,55 @@ MIT, ce plan. Pas de code de mod.
   build height, passer dans `space_cubism:luna`, la gravité de Luna attire le vaisseau, atterrir sur sa face.
 - Critère : le vaisseau atterrit sur Luna sans crash, la sauvegarde relit le vaisseau après redémarrage.
 
-### J2 — Espace continu et trajet réel
-- Dimension `space_cubism:space` (sans terrain, ciel noir étoilé, gravité 0, pression 0).
-- `VesselTransfer` complet : désassemblage du vaisseau au départ, sauvegarde dans `SavedData`, traversée,
-  réassemblage à l'arrivée.
-- HUD de trajet (destination, distance restante, temps restant), accélération du temps configurable.
-- **Test en jeu** : quitter Overworld, traverser vers Luna sur 50 000 blocs logiques (~40 min, accéléré),
-  atterrir.
+### J2 — Espace continu et trajet réel (FAIT, voir docs/J2-TEST.md)
+- Dimension `space_cubism:space` (sans terrain, gravité 0, pression 0).
+- Transfert réel du sub-level Sable (blocs + NBT + UUID conservés), sauvegarde de transit sur disque,
+  force-load du vaisseau, thruster piloté par son BlockEntity avec carburant, gravité Cubism réelle
+  (affaiblie selon la distance), trajet dans l'espace, atterrissage Luna puis Mars.
+- **Test en jeu** : Overworld → espace → Luna, puis Luna → espace → Mars, accélération du temps par
+  `/spacecubism warp`.
 
-### J3 — Système solaire et orbites
-- `SolarSystemData` JSON : soleil, 4 planètes (réglables), rayons orbitaux, périodes, phases.
-- Positions calculées côté serveur, synchronisées au client.
-- Rendu des planètes comme cubes dans le ciel depuis la surface et depuis l'espace.
-- **Test en jeu** : depuis Overworld et depuis Luna, voir les autres planètes bouger dans le ciel sur une
-  journée complète ; la position correspond à la formule.
+### J3 — Système solaire réaliste et physique (consigne Killian, décembre 2026)
+- `SolarSystemData` (datapack JSON `data/space_cubism/solar_system.json`) : soleil à l'origine,
+  rayon orbital, période, phase, masse, rayon, gravité de surface, atmosphère (pression au sol, altitude
+  haute, échelle de hauteur) pour Overworld, Luna, Mars et Vénus. Positions calculées dans le temps :
+  `θ(t) = phase + 2π (t / période)`, `p(t) = (r cos θ, 0, r sin θ)` dans le plan orbital XZ du cadre
+  `space_cubism:space`, `t` = ticks de jeu / 20. Synchronisation serveur → client.
+- **Physique newtonienne dans l'espace.** Tout sub-level Sable de `space_cubism:space` (vaisseau du joueur,
+  vaisseau lâché, débris) conserve sa vitesse : `DimensionPhysics` de l'espace a `universal_drag = 0`,
+  aucune force de freinage n'est ajoutée. Chaque tick physique, l'attraction des planètes est sommée :
+  `a = Σ_i G M_i (p_i - p) / max(|p_i - p|, r_min)^3`, avec `G = 6,674e-11 m³ kg⁻¹ s⁻²` et
+  `r_min = 16` blocs (adoucissement au centre). Impulsion appliquée au centre de masse via
+  `QueuedForceGroup` (`ForceGroups.GRAVITY`). La même formule s'applique au vaisseau simulé par le
+  contrôleur de vol et à tout sub-level libre dans l'espace. Le soleil n'attire pas encore (masse nulle dans
+  les données) : simplification documentée.
+- **Atmosphère.** La pression d'air vient de Sable (`DimensionPhysicsData.getAirPressure(level, pos)` :
+  `base_pressure` × courbe `pressure_function` en Bézier, nulle au-dessus de `atmosphere_top`). La traînée
+  aérodynamique freine le vaisseau selon `F = -½ ρ C_d A v |v|`, avec `ρ = 1,225 × pression` (kg/m³),
+  `C_d = 0,8`, `A = 9 m²` ; elle s'applique au vaisseau du joueur et à tout sub-level dans une dimension
+  planétaire. Dans le vide (`pression = 0`, `space_cubism:space`) la traînée est exactement nulle : seule
+  la poussée du thruster change la vitesse ou la direction.
+- **Trajet réel.** Plus de distance scriptée ni de vitesse imposée : le contrôleur de vol intègre la vitesse
+  et la position (`v += (a_poussée + a_gravité_planètes + a_traînée) dt`, `p += v dt`), avec `dt` multiplié
+  par le facteur de temps `/spacecubism warp` (défaut 1, option d'accélération uniquement). La poussée est
+  celle du thruster (25 m/s², carburant consommé) ; le vaisseau accélère, croisière et freine avec sa
+  réserve. Le passage de dimension conserve la vitesse : la composante radiale vers la planète devient la
+  vitesse verticale descendante, la composante tangentielle devient la vitesse horizontale.
+- **Portail IPR prioritaire.** Pour changer de dimension (planète ↔ `space_cubism:space`), le code passe par
+  un portail Immersive Portals Revamped (`immersive_portals`) quand le mod est présent : portail construit
+  sur la face UP de la planète et dans l'espace à la position orbitale de la planète, entités et sub-levels
+  Sable traversent avec leur vitesse. Le désassemblage/réassemblage réel (`ShipTransfer`) reste le secours
+  quand IPR est absent. Le choix est isolé dans une interface `PlanetGate` (IPR ou secours).
+- **Test en jeu** : lancer depuis l'Overworld, sortir de l'atmosphère (la traînée chute avec la pression),
+  couper le thruster dans le vide (la vitesse reste constante), vérifier l'attraction d'une planète proche,
+  arriver sur Luna puis Mars en conservant la vitesse, et voir les positions orbitales évoluer selon la
+  formule.
+- **Ce qui reste simplifié** : masses « compressées » (voir 2.7), pas d'attraction du soleil, pas de
+  rotation propre des planètes, orbites circulaires coplanaires, pas de vraie parallaxe depuis la surface,
+  portail IPR décrit et testé séparément quand l'instance IPR est disponible.
+- **Dette J3 reprise du J2** : lancement à plat (le vaisseau est remis d'aplomb au décollage), atterrissage
+  sec sans rétro-fusée, joueur non embarqué pendant le transit (téléporté à l'entrée et à l'arrivée),
+  gravité ressentie par le joueur pas encore branchée (J4), ciel de l'espace sans étoiles dédiées.
 
 ### J4 — Survie : oxygène, pression, température, gravité, radiation
 - `EnvironmentData` par planète + HUD (air, pression, température).
@@ -244,5 +301,6 @@ Planètes additionnelles (Mars, Vénus, géante gazeuse, etc.), réglages de bal
   ciel), pas les coordonnées réelles.
 - **Compatibilité** : Sodium/Iris avec Cubism fonctionnent ; le nouveau ciel de l'espace doit réutiliser les
   pipelines existants plutôt que d'en ajouter.
-- **Limite de portée** : pas de multijoueur, pas de rotation physique des orbites, pas de vraie gravité
-  newtonienne entre planètes au J1–J5.
+- **Limite de portée** : pas de multijoueur ; au J2 les orbites sont fixes et le trajet est scripté ; au J3
+  les orbites tournent et la gravité newtonienne des planètes s'applique (masses compressées, orbites
+  circulaires coplanaires, pas d'attraction du soleil).
