@@ -39,6 +39,14 @@ public final class ShipTransfer {
 
 	/** Loads the serialized sub-level in the target level, at rest, at the given world position. */
 	public static ServerSubLevel attach(ServerLevel level, SubLevelData data, Vec3 position) {
+		return attach(level, data, position, new Vector3d());
+	}
+
+	/**
+	 * Loads the serialized sub-level in the target level at the given world position with the given linear velocity
+	 * (m/s, world frame). The velocity is preserved across the dimension change.
+	 */
+	public static ServerSubLevel attach(ServerLevel level, SubLevelData data, Vec3 position, Vector3d velocity) {
 		ServerSubLevel ship = SubLevelSerializer.fullyLoad(level, data);
 		if (ship == null) {
 			return null;
@@ -54,6 +62,9 @@ public final class ShipTransfer {
 		pose.position().set(position.x, position.y, position.z);
 		pose.orientation().set(new Quaterniond());
 		physics.getPipeline().teleport(ship, pose.position(), pose.orientation());
+		if (handle != null && velocity.lengthSquared() > 0.0) {
+			handle.addLinearAndAngularVelocity(velocity, new Vector3d());
+		}
 		ship.updateLastPose();
 		ship.updateBoundingBox();
 		ship.forceUpdateGlobalBounds();
@@ -64,8 +75,13 @@ public final class ShipTransfer {
 		return ship;
 	}
 
-	/** Re-places a sub-level at rest at a new position in the same level (used for the space transit). */
+	/** Re-places a sub-level at rest at a new position in the same level. */
 	public static void place(ServerLevel level, ServerSubLevel ship, Vec3 position) {
+		place(level, ship, position, new Vector3d());
+	}
+
+	/** Moves a sub-level to a new position in the same level, keeping the given linear velocity (world frame). */
+	public static void place(ServerLevel level, ServerSubLevel ship, Vec3 position, Vector3d velocity) {
 		SubLevelPhysicsSystem physics = SubLevelContainer.getContainer(level).physicsSystem();
 		RigidBodyHandle handle = RigidBodyHandle.of(ship);
 		if (handle != null) {
@@ -77,6 +93,9 @@ public final class ShipTransfer {
 		pose.position().set(position.x, position.y, position.z);
 		pose.orientation().set(new Quaterniond());
 		physics.getPipeline().teleport(ship, pose.position(), pose.orientation());
+		if (handle != null && velocity.lengthSquared() > 0.0) {
+			handle.addLinearAndAngularVelocity(velocity, new Vector3d());
+		}
 		ship.updateLastPose();
 		ship.updateBoundingBox();
 		ship.forceUpdateGlobalBounds();

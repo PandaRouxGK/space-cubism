@@ -34,7 +34,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -47,15 +46,14 @@ import java.util.UUID;
 public final class VesselPoc {
 	public static final Logger LOGGER = SpaceCubism.LOGGER;
 	private static final double TICK_SECONDS = 0.05;
-	private static final double MAX_SPEED = 20.0;
-	private static final double ACCEL = 10.0;
 	private static final double SPACE_Y = 100.5;
+	/** Arrival when the simulated ship gets this close (blocks) to the planet orbital position. */
+	private static final double CAPTURE_RADIUS = 260.0;
+	private static final double MAX_SUBSTEP = 0.25;
 
-	private static final Map<ResourceKey<Level>, Double> DISTANCES = Map.of(
-		SpaceCubism.LUNA, 50_000.0,
-		SpaceCubism.MARS, 150_000.0,
-		SpaceCubism.VENUS, 400_000.0
-	);
+	private static double targetRadius(ResourceKey<Level> dim) {
+		return SolarSystemData.body(dim).map(SolarSystemData.Body::orbitalRadius).orElse(50_000.0);
+	}
 
 	public enum Phase { IDLE, ASCENDING, TRANSIT, LANDING }
 
@@ -65,11 +63,15 @@ public final class VesselPoc {
 	private static ResourceKey<Level> targetDim;
 	private static ServerLevel activeLevel;
 	private static double warpFactor = 100.0;
-	private static boolean useAccel = true;
+	/** Real travel is the rule: time acceleration is off by default. */
+	private static boolean useAccel = false;
 	private static double distance;
 	private static double progress;
-	private static double transitTime; // logical seconds at warp 1
-	private static boolean accelApplied;
+	// Simulated flight state in the space frame (position in blocks, velocity in blocks/s).
+	private static final Vector3d simPos = new Vector3d();
+	private static final Vector3d simVel = new Vector3d();
+	private static long simGameTime;
+	private static boolean arrived;
 	private static double restTicks;
 	private static int logTicks;
 	private static long startTick;
@@ -139,10 +141,11 @@ public final class VesselPoc {
 			source.sendFailure(Component.literal("Thruster has no fuel"));
 			return 0;
 		}
-		if (!DISTANCES.containsKey(target)) {
+		if (SolarSystemData.body(target).isEmpty()) {
 			source.sendFailure(Component.literal("Unknown target " + target.identifier()));
 			return 0;
 		}
+		distance = targetRadius(target);
 		vesselId = ship.getUniqueId();
 		// Set the ship upright and at rest at its current position before ignition.
 		Vector3d here = ship.logicalPose().position();
@@ -156,13 +159,13 @@ public final class VesselPoc {
 		startTick = level.getGameTime();
 		flightPlayers.clear();
 		thruster.setActive(true);
-		double eta = estimateTime(DISTANCES.get(target), useAccel);
-		LOGGER.info("POC LAUNCH uuid={} from={} target={} pos={} fuel={} active={} accel={}",
+		distance = targetRadius(target);
+		LOGGER.info("POC LAUNCH uuid={} from={} target={} pos={} fuel={} active={} accel={} warp={}",
 			ship.getUniqueId(), launchDim.identifier(), target.identifier(), ship.logicalPose().position(),
-			thruster.getFuel(), thruster.isActive(), useAccel);
+			thruster.getFuel(), thruster.isActive(), useAccel, warpFactor);
 		String message = String.format(Locale.ROOT,
-			"Launch started: uuid=%s target=%s distance=%.0f vmax=%.0f accel=%s eta=%.1fs warp=%.0fx (%.1fs real) fuel=%.1f",
-			ship.getUniqueId(), target.identifier(), DISTANCES.get(target), MAX_SPEED, useAccel, eta, warpFactor, eta / warpFactor, thruster.getFuel());
+			"Launch started: uuid=%s target=%s orbital_radius=%.0f thrust=%.0f accel=%s warp=%.0fx fuel=%.1f",
+			ship.getUniqueId(), target.identifier(), distance, ThrusterBlockEntity.THRUST_ACCEL, useAccel, warpFactor, thruster.getFuel());
 		source.sendSuccess(() -> Component.literal(message), true);
 		return 1;
 	}
@@ -170,21 +173,37 @@ public final class VesselPoc {
 	public static int setWarp(CommandSourceStack source, double factor) {
 		warpFactor = Math.clamp(factor, 1.0, 100000.0);
 		LOGGER.info("POC WARP factor={}", factor);
-		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Warp factor set to %.1fx", factor)), true);
+		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Time warp factor set to %.1fx (use /spacecubism accel on)", factor)), true);
 		return 1;
 	}
 
 	public static int setAccel(CommandSourceStack source, boolean on) {
 		useAccel = on;
-		source.sendSuccess(() -> Component.literal("Acceleration profile " + (on ? "on" : "off")), true);
+		LOGGER.info("POC ACCEL on={} warp={}", on, warpFactor);
+		source.sendSuccess(() -> Component.literal("Time acceleration " + (on ? "ON (" + warpFactor + "x)" : "OFF (real time)")), true);
+		return 1;
+	}
+
+	public static int orbits(CommandSourceStack source) {
+		long gameTime = source.getServer().overworld().getGameTime();
+		StringBuilder sb = new StringBuilder();
+		for (SolarSystemData.Body body : SolarSystemData.bodies()) {
+			Vector3d p = body.position(gameTime);
+			double deg = Math.toDegrees(body.currentAngle(gameTime)) % 360.0;
+			String line = String.format(Locale.ROOT, "%s: angle=%.1fdeg pos=(%.1f, %.1f, %.1f) T=%.0fs r=%.0f M=%.3gkg",
+				body.dimension().identifier(), deg, p.x, p.y, p.z, body.periodSeconds(), body.orbitalRadius(), body.massKg());
+			sb.append(line).append(" | ");
+			LOGGER.info("POC ORBIT {}", line);
+		}
+		source.sendSuccess(() -> Component.literal(sb.toString()), false);
 		return 1;
 	}
 
 	public static int status(CommandSourceStack source) {
 		String text = String.format(Locale.ROOT,
-			"phase=%s vessel=%s launch=%s target=%s progress=%.1f/%.0f warp=%.0fx accel=%s",
+			"phase=%s vessel=%s launch=%s target=%s distance=%.0f speed=%.2f pos=(%.1f, %.1f, %.1f) vel=(%.2f, %.2f, %.2f) warp=%.0fx accel=%s",
 			phase, vesselId, launchDim == null ? "-" : launchDim.identifier(), targetDim == null ? "-" : targetDim.identifier(),
-			progress, distance, warpFactor, useAccel);
+			distance, simVel.length(), simPos.x, simPos.y, simPos.z, simVel.x, simVel.y, simVel.z, warpFactor, useAccel);
 		LOGGER.info("POC STATUS {}", text);
 		source.sendSuccess(() -> Component.literal(text), false);
 		return 1;
@@ -213,26 +232,6 @@ public final class VesselPoc {
 			}
 		}
 		return null;
-	}
-
-	private static double estimateTime(double d, boolean accel) {
-		if (!accel) {
-			return d / MAX_SPEED;
-		}
-		double ramp = MAX_SPEED * MAX_SPEED / ACCEL;
-		if (d <= ramp) {
-			return 2.0 * Math.sqrt(d / ACCEL);
-		}
-		return 2.0 * (MAX_SPEED / ACCEL) + (d - ramp) / MAX_SPEED;
-	}
-
-	private static double speedAt(double p, double d) {
-		if (!useAccel) {
-			return MAX_SPEED;
-		}
-		double accelLimit = Math.sqrt(2.0 * ACCEL * Math.max(0.5, p));
-		double decelLimit = Math.sqrt(2.0 * ACCEL * Math.max(0.0, d - p));
-		return Math.min(MAX_SPEED, Math.min(accelLimit, decelLimit));
 	}
 
 	public static void tick(ServerLevel level) {
@@ -302,15 +301,38 @@ public final class VesselPoc {
 			phase = Phase.IDLE;
 			return;
 		}
-		double fuelBefore = ShipTransfer.findThruster(ship) == null ? -1.0 : ShipTransfer.findThruster(ship).getFuel();
+		ThrusterBlockEntity sourceThruster = ShipTransfer.findThruster(ship);
+		double fuelBefore = sourceThruster == null ? -1.0 : sourceThruster.getFuel();
+		LOGGER.info("POC GATE from={} to=space_cubism:space preferred={} used=SHIP_TRANSFER_FALLBACK", source.dimension().identifier(), PlanetGate.preferredPath());
+		RigidBodyHandle sourceHandle = RigidBodyHandle.of(ship);
+		Vector3d launchVelocity = sourceHandle == null ? new Vector3d(0.0, 5.0, 0.0)
+			: sourceHandle.getLinearVelocity(new Vector3d());
 		SubLevelData data = ShipTransfer.detach(source, ship);
-		distance = DISTANCES.getOrDefault(targetDim, 50_000.0);
+		distance = targetRadius(targetDim);
 		progress = 0.0;
-		transitTime = estimateTime(distance, useAccel);
-		accelApplied = false;
+		arrived = false;
+		long now = space.getGameTime();
+		simGameTime = now;
+		// Leave the planet from its current orbital position (home Overworld = origin of the space frame),
+		// keeping the ship's measured velocity relative to the planet.
+		Vector3d startPos = SolarSystemData.body(source.dimension())
+			.map(b -> b.position(now)).orElseGet(() -> new Vector3d(0.5, 0.0, 0.5));
+		startPos.setComponent(1, SPACE_Y);
+		simPos.set(startPos);
+		// Velocity conservation: keep the measured launch speed; in the space frame (orbital plane XZ) it is
+		// directed toward the target planet (trans-planet injection), so the ship does not leave the plane.
+		double launchSpeed = launchVelocity.length();
+		Vector3d aim = SolarSystemData.body(targetDim).map(b -> b.position(now).sub(new Vector3d(0.5, 0.0, 0.5), new Vector3d()))
+			.orElse(new Vector3d(1.0, 0.0, 0.0));
+		aim.y = 0.0;
+		if (aim.lengthSquared() < 1.0e-9) {
+			aim.set(1.0, 0.0, 0.0);
+		}
+		aim.normalize(launchSpeed);
+		simVel.set(aim);
 		CompoundTag persisted = persistTag(data, fuelBefore);
 		writeTransitFile(server, data.uuid(), persisted);
-		ServerSubLevel arrival = ShipTransfer.attach(space, data, new Vec3(0.5, SPACE_Y, 0.5));
+		ServerSubLevel arrival = ShipTransfer.attach(space, data, new Vec3(simPos.x, simPos.y, simPos.z), simVel);
 		if (arrival == null) {
 			LOGGER.error("POC TRANSFER_FAILED to=space_cubism:space");
 			phase = Phase.IDLE;
@@ -319,18 +341,20 @@ public final class VesselPoc {
 		ThrusterBlockEntity thruster = ShipTransfer.findThruster(arrival);
 		double fuelAfter = thruster == null ? -1.0 : thruster.getFuel();
 		boolean sameUuid = arrival.getUniqueId().equals(vesselId);
-		LOGGER.info("POC TRANSFER_REAL from={} to=space_cubism:space uuid={} same_uuid={} mass={} fuel_before={} fuel_after={} active_before_transfer={}",
+		LOGGER.info("POC TRANSFER_REAL from={} to=space_cubism:space uuid={} same_uuid={} mass={} fuel_before={} fuel_after={} active_before_transfer={} velocity_before=({}, {}, {}) velocity_after=({}, {}, {})",
 			source.dimension().identifier(), arrival.getUniqueId(), sameUuid, arrival.getMassTracker().getMass(),
-			fmt(fuelBefore), fmt(fuelAfter), thruster != null && thruster.isActive());
+			fmt(fuelBefore), fmt(fuelAfter), thruster != null && thruster.isActive(),
+			fmt(launchVelocity.x), fmt(launchVelocity.y), fmt(launchVelocity.z),
+			fmt(simVel.x), fmt(simVel.y), fmt(simVel.z));
 		if (thruster != null) {
 			thruster.setActive(false);
 		}
-		LOGGER.info("POC THRUSTER_OFF_IN_SPACE fuel={} active={} distance={} vmax={} accel={} eta={}s warp={}x eta_real={}s",
-			fmt(fuelAfter), thruster != null && thruster.isActive(), distance, MAX_SPEED, useAccel,
-			fmt(transitTime), fmt(warpFactor), fmt(transitTime / warpFactor));
+		LOGGER.info("POC THRUSTER_OFF_IN_SPACE fuel={} active={} target={} radius={} vacuum_drag=0 warp={}x accel_time={}",
+			fmt(fuelAfter), thruster != null && thruster.isActive(), targetDim.identifier(), fmt(distance),
+			fmt(warpFactor), useAccel);
 		activeLevel = space;
 		phase = Phase.TRANSIT;
-		startTick = space.getGameTime();
+		startTick = now;
 		logTicks = 0;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (player.level() == source) {
@@ -340,23 +364,87 @@ public final class VesselPoc {
 		}
 	}
 
+	/** Simulated physics step: thrust from the thruster fuel/accel, Newtonian planet gravity, no drag in vacuum. */
 	private static void tickTransit(ServerLevel space, ServerSubLevel ship) {
-		double v = speedAt(progress, distance);
-		progress = Math.min(distance, progress + v * TICK_SECONDS * warpFactor);
-		Vec3 pos = new Vec3(0.5 + progress, SPACE_Y, 0.5);
-		ShipTransfer.place(space, ship, pos);
-		logTicks++;
-		if (logTicks % 20 == 0 || progress >= distance) {
-			double elapsedReal = (space.getGameTime() - startTick) / 20.0;
-			LOGGER.info("POC TRANSIT x={} progress={}/{} speed={} elapsed_real={}s eta_real={}s",
-				fmt(pos.x), fmt(progress), fmt(distance), fmt(v), fmt(elapsedReal), fmt(transitTime / warpFactor));
+		ThrusterBlockEntity thruster = ShipTransfer.findThruster(ship);
+		double fuel = thruster == null ? 0.0 : thruster.getFuel();
+		double timeScale = useAccel ? warpFactor : 1.0;
+		double totalDt = TICK_SECONDS * timeScale;
+		int steps = Math.max(1, (int) Math.ceil(totalDt / MAX_SUBSTEP));
+		double h = totalDt / steps;
+		SolarSystemData.Body body = SolarSystemData.body(targetDim).orElse(null);
+		if (body == null) {
+			LOGGER.error("POC TRANSIT_FAILED no target body {}", targetDim);
+			phase = Phase.IDLE;
+			return;
 		}
-		if (progress >= distance) {
-			arriveAtTarget(space, ship);
+		arrived = false;
+		double lastThrust = 0.0;
+		double lastGravity = 0.0;
+		for (int i = 0; i < steps && !arrived; i++) {
+			Vector3d targetPos = body.position(simGameTime);
+			Vector3d toTarget = targetPos.sub(simPos, new Vector3d());
+			double dist = toTarget.length();
+			if (dist <= CAPTURE_RADIUS) {
+				arrived = true;
+				break;
+			}
+			Vector3d dir = toTarget.div(dist, new Vector3d());
+			double speedToward = simVel.dot(dir);
+			double accel = ThrusterBlockEntity.THRUST_ACCEL;
+			Vector3d thrust = new Vector3d();
+			// First two seconds in space: coast with the thruster off to show that vacuum has no friction.
+			boolean burning = fuel > 0.0 && thruster != null && logTicks >= 40;
+			if (burning) {
+				// Autopilot: burn toward the planet, then flip and brake so speed reaches zero at capture radius.
+				double brakingDist = speedToward > 0.0 ? speedToward * speedToward / (2.0 * accel) + CAPTURE_RADIUS : 0.0;
+				if (speedToward > 0.0 && dist <= brakingDist) {
+					thrust.set(dir).negate();
+				} else {
+					thrust.set(dir);
+				}
+				thrust.mul(accel);
+				double burnTime = Math.min(h, fuel / ThrusterBlockEntity.FUEL_PER_SECOND);
+				fuel = Math.max(0.0, fuel - ThrusterBlockEntity.FUEL_PER_SECOND * burnTime);
+				lastThrust = accel;
+			} else {
+				lastThrust = 0.0;
+			}
+			Vector3d gravity = SolarSystemData.accelerationAt(simPos, simGameTime);
+			lastGravity = gravity.length();
+			Vector3d acceleration = gravity.add(thrust);
+			simVel.fma(h, acceleration);
+			simPos.fma(h, simVel);
+			simGameTime += Math.round(h * 20.0);
+			progress = new Vector3d(simPos).sub(targetPos).negate().length();
+			if (new Vector3d(simPos).distance(body.position(simGameTime)) <= CAPTURE_RADIUS) {
+				arrived = true;
+			}
+		}
+		if (thruster != null) {
+			thruster.setFuel(fuel);
+			double targetDist = new Vector3d(simPos).distance(body.position(simGameTime));
+			boolean burning = fuel > 0.0 && lastThrust > 0.0 && !arrived;
+			thruster.setActive(burning);
+		}
+		logTicks++;
+		// Move the physical sub-level only once per second (or on arrival): at high warp, teleporting every tick
+		// would force Sable's chunk tickets to load thousands of chunks along the path and exhaust the heap.
+		if (logTicks % 20 == 0 || arrived) {
+			ShipTransfer.place(space, ship, new Vec3(simPos.x, simPos.y, simPos.z), simVel);
+			double targetDist = new Vector3d(simPos).distance(body.position(simGameTime));
+			progress = targetDist;
+			double elapsedReal = (space.getGameTime() - startTick) / 20.0;
+			LOGGER.info("POC FLIGHT pos=({}, {}, {}) vel=({}, {}, {}) speed={} target_dist={} thrust={} gravity={} fuel={} elapsed_real={}s warp={}x",
+				fmt(simPos.x), fmt(simPos.y), fmt(simPos.z), fmt(simVel.x), fmt(simVel.y), fmt(simVel.z),
+				fmt(simVel.length()), fmt(targetDist), fmt(lastThrust), fmt(lastGravity), fmt(fuel), fmt(elapsedReal), fmt(useAccel ? warpFactor : 1.0));
+		}
+		if (arrived) {
+			arriveAtTarget(space, ship, thruster);
 		}
 	}
 
-	private static void arriveAtTarget(ServerLevel space, ServerSubLevel ship) {
+	private static void arriveAtTarget(ServerLevel space, ServerSubLevel ship, ThrusterBlockEntity thruster) {
 		MinecraftServer server = space.getServer();
 		ServerLevel target = server.getLevel(targetDim);
 		if (target == null) {
@@ -364,22 +452,41 @@ public final class VesselPoc {
 			phase = Phase.IDLE;
 			return;
 		}
-		double fuelBefore = ShipTransfer.findThruster(ship) == null ? -1.0 : ShipTransfer.findThruster(ship).getFuel();
+		SolarSystemData.Body body = SolarSystemData.body(targetDim).orElseThrow();
+		Vector3d planet = body.position(simGameTime);
+		Vector3d rel = planet.sub(simPos, new Vector3d());
+		Vector3d inwardDir = rel.lengthSquared() > 1.0e-9 ? rel.normalize() : new Vector3d(0, 1, 0);
+		double inward = simVel.dot(inwardDir);
+		// Velocity conservation: inward radial speed becomes downward vertical speed, tangential speed stays horizontal.
+		Vector3d mapped = new Vector3d(simVel.x - inwardDir.x * inward, -inward, simVel.z - inwardDir.z * inward);
+		double velocityBefore = simVel.length();
+		double fuelBefore = thruster == null ? -1.0 : thruster.getFuel();
 		SubLevelData data = ShipTransfer.detach(space, ship);
 		deleteTransitFile(server, data.uuid());
 		Vec3 arrivalPos = new Vec3(0.5, 150.5, 0.5);
-		ServerSubLevel arrival = ShipTransfer.attach(target, data, arrivalPos);
+		ServerSubLevel arrival = ShipTransfer.attach(target, data, arrivalPos, mapped);
 		if (arrival == null) {
 			LOGGER.error("POC ARRIVAL_FAILED dim={}", targetDim.identifier());
 			phase = Phase.IDLE;
 			return;
 		}
-		ThrusterBlockEntity thruster = ShipTransfer.findThruster(arrival);
-		double fuelAfter = thruster == null ? -1.0 : thruster.getFuel();
-		LOGGER.info("POC TRANSFER_REAL from=space_cubism:space to={} uuid={} same_uuid={} mass={} fuel_before={} fuel_after={} pos=({}, {}, {})",
+		ThrusterBlockEntity thrusterAfter = ShipTransfer.findThruster(arrival);
+		double fuelAfter = thrusterAfter == null ? -1.0 : thrusterAfter.getFuel();
+		if (thrusterAfter != null) {
+			thrusterAfter.setActive(false);
+		}
+		RigidBodyHandle arrivalHandle = RigidBodyHandle.of(arrival);
+		Vector3d actualVelocity = arrivalHandle == null ? new Vector3d() : arrivalHandle.getLinearVelocity(new Vector3d());
+		LOGGER.info("POC TRANSFER_REAL from=space_cubism:space to={} uuid={} same_uuid={} mass={} fuel_before={} fuel_after={} pos=({}, {}, {}) velocity_before=({}, {}, {}) velocity_mapped=({}, {}, {}) velocity_after=({}, {}, {}) speed_before={} speed_after={} same_speed={}",
 			targetDim.identifier(), arrival.getUniqueId(), arrival.getUniqueId().equals(vesselId),
 			arrival.getMassTracker().getMass(), fmt(fuelBefore), fmt(fuelAfter),
-			fmt(arrivalPos.x), fmt(arrivalPos.y), fmt(arrivalPos.z));
+			fmt(arrivalPos.x), fmt(arrivalPos.y), fmt(arrivalPos.z),
+			fmt(simVel.x), fmt(simVel.y), fmt(simVel.z), fmt(mapped.x), fmt(mapped.y), fmt(mapped.z),
+			fmt(actualVelocity.x), fmt(actualVelocity.y), fmt(actualVelocity.z),
+			fmt(velocityBefore), fmt(actualVelocity.length()),
+			Math.abs(velocityBefore - mapped.length()) < 1.0e-3);
+		LOGGER.info("POC VELOCITY_CONSERVED dim={} before={} mapped={} same_magnitude={}", targetDim.identifier(),
+			fmt(velocityBefore), fmt(mapped.length()), Math.abs(velocityBefore - mapped.length()) < 1.0e-3);
 		activeLevel = target;
 		phase = Phase.LANDING;
 		logTicks = 0;
@@ -404,9 +511,9 @@ public final class VesselPoc {
 		SeamLayout layout = SeamLayout.of(level);
 		double share = layout == null ? 1.0 : PlanetGravity.share(layout, pos);
 		if (logTicks % 10 == 0) {
-			LOGGER.info("POC DESCEND tick={} y={} vy={} speed={} rest={} gravity_share={} g={}",
+			LOGGER.info("POC DESCEND tick={} y={} vy={} speed={} rest={} gravity_share={} g={} pressure={}",
 				logTicks, fmt(pos.y), fmt(velocity.y), fmt(speed), fmt(restTicks), fmt(share),
-				fmt(PlanetGravity.baseGravity(level.dimension()) * share));
+				fmt(PlanetGravity.baseGravity(level.dimension()) * share), fmt(SpacePhysics.pressureAt(level, pos)));
 		}
 		if (restTicks >= 20) {
 			ThrusterBlockEntity thruster = ShipTransfer.findThruster(ship);
@@ -431,6 +538,13 @@ public final class VesselPoc {
 		meta.putString("target", targetDim.identifier().toString());
 		meta.putDouble("distance", distance);
 		meta.putDouble("progress", progress);
+		meta.putDouble("sim_px", simPos.x);
+		meta.putDouble("sim_py", simPos.y);
+		meta.putDouble("sim_pz", simPos.z);
+		meta.putDouble("sim_vx", simVel.x);
+		meta.putDouble("sim_vy", simVel.y);
+		meta.putDouble("sim_vz", simVel.z);
+		meta.putLong("sim_game_time", simGameTime);
 		meta.putDouble("warp", warpFactor);
 		meta.putBoolean("accel", useAccel);
 		meta.putString("launch_dim", launchDim.identifier().toString());
@@ -502,13 +616,15 @@ public final class VesselPoc {
 			vesselId = data.uuid();
 			targetDim = restoredTarget;
 			launchDim = Level.OVERWORLD;
-			distance = meta.getDoubleOr("distance", DISTANCES.getOrDefault(restoredTarget, 50_000.0));
+			distance = meta.getDoubleOr("distance", targetRadius(restoredTarget));
 			progress = meta.getDoubleOr("progress", 0.0);
 			warpFactor = Math.max(1.0, meta.getDoubleOr("warp", 100.0));
-			useAccel = meta.getBooleanOr("accel", true);
-			transitTime = estimateTime(distance, useAccel);
-			Vec3 pos = new Vec3(0.5 + progress, SPACE_Y, 0.5);
-			ServerSubLevel arrival = ShipTransfer.attach(space, data, pos);
+			useAccel = meta.getBooleanOr("accel", false);
+			simGameTime = meta.getLongOr("sim_game_time", space.getGameTime());
+			simPos.set(meta.getDoubleOr("sim_px", 0.5), meta.getDoubleOr("sim_py", SPACE_Y), meta.getDoubleOr("sim_pz", 0.5));
+			simVel.set(meta.getDoubleOr("sim_vx", 0.0), meta.getDoubleOr("sim_vy", 0.0), meta.getDoubleOr("sim_vz", 0.0));
+			Vec3 pos = new Vec3(simPos.x, simPos.y, simPos.z);
+			ServerSubLevel arrival = ShipTransfer.attach(space, data, pos, simVel);
 			activeLevel = space;
 			if (arrival == null) {
 				LOGGER.error("POC TRANSIT_RESTORE_FAILED uuid={}", vesselId);
@@ -517,8 +633,9 @@ public final class VesselPoc {
 			phase = Phase.TRANSIT;
 			startTick = space.getGameTime();
 			logTicks = 0;
-			LOGGER.info("POC TRANSIT_RESTORED uuid={} target={} progress={}/{} warp={} ok=true",
-				vesselId, targetDim.identifier(), fmt(progress), fmt(distance), fmt(warpFactor));
+			LOGGER.info("POC TRANSIT_RESTORED uuid={} target={} pos=({}, {}, {}) vel=({}, {}, {}) warp={} accel={} ok=true",
+				vesselId, targetDim.identifier(), fmt(simPos.x), fmt(simPos.y), fmt(simPos.z),
+				fmt(simVel.x), fmt(simVel.y), fmt(simVel.z), fmt(warpFactor), useAccel);
 		} catch (Exception e) {
 			LOGGER.error("POC TRANSIT_RESTORE_FAILED", e);
 		}

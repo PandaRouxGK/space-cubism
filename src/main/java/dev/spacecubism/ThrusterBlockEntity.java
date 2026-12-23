@@ -19,7 +19,7 @@ import org.joml.Vector3d;
  */
 public class ThrusterBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
 	public static final double THRUST_ACCEL = 25.0;
-	public static final double FUEL_CAPACITY = 1000.0;
+	public static final double FUEL_CAPACITY = 5000.0;
 	public static final double FUEL_PER_SECOND = 20.0;
 
 	private double fuel = FUEL_CAPACITY;

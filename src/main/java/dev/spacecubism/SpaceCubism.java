@@ -59,9 +59,12 @@ public class SpaceCubism implements ModInitializer {
 					.then(Commands.literal("on").executes(context -> VesselPoc.setAccel(context.getSource(), true)))
 					.then(Commands.literal("off").executes(context -> VesselPoc.setAccel(context.getSource(), false))))
 				.then(Commands.literal("status").executes(context -> VesselPoc.status(context.getSource())))
+				.then(Commands.literal("orbit").executes(context -> VesselPoc.orbits(context.getSource())))
 		));
 		ServerTickEvents.START_LEVEL_TICK.register(VesselPoc::tick);
 		FabricSablePrePhysicsTickEvent.EVENT.register(PlanetGravity::prePhysicsTick);
+		FabricSablePrePhysicsTickEvent.EVENT.register(SpacePhysics::prePhysicsTick);
+		SolarSystemData.bodies();
 		ServerLifecycleEvents.SERVER_STARTED.register(VesselPoc::onServerStarted);
 		LOGGER.info("Space Cubism initialized");
 	}

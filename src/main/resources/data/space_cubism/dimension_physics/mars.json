@@ -2,8 +2,38 @@
 	"dimension": "space_cubism:mars",
 	"priority": 1000,
 	"universal_drag": 0.05,
-	"base_gravity": [0.0, 0.0, 0.0],
+	"base_gravity": [
+		0.0,
+		0.0,
+		0.0
+	],
 	"base_pressure": 0.1,
-	"magnetic_north": [0.0, 0.0, 0.0],
-	"ignore_chunks": false
+	"magnetic_north": [
+		0.0,
+		0.0,
+		0.0
+	],
+	"ignore_chunks": false,
+	"pressure_function": [
+		{
+			"altitude": -64.0,
+			"value": 1.0,
+			"slope": 0.0
+		},
+		{
+			"altitude": 80.0,
+			"value": 1.0,
+			"slope": -0.004
+		},
+		{
+			"altitude": 260.0,
+			"value": 0.0,
+			"slope": 0.0
+		},
+		{
+			"altitude": 512.0,
+			"value": 0.0,
+			"slope": 0.0
+		}
+	]
 }
