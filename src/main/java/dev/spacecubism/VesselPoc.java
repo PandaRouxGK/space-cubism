@@ -258,13 +258,19 @@ public final class VesselPoc {
 		if (!(container.getSubLevel(spinId) instanceof ServerSubLevel ship) || ship.isRemoved()) return;
 		RigidBodyHandle handle = RigidBodyHandle.of(ship);
 		if (handle == null) return;
-		var pose = ship.logicalPose();
-		Quaterniond delta = new Quaterniond().rotateX(spinRadPerSec / 20.0);
-		Quaterniond next = delta.mul(new Quaterniond(pose.orientation()));
-		handle.teleport(pose.position(), next);
+		Vector3d w = handle.getAngularVelocity(new Vector3d());
+		if (w.lengthSquared() > 4.0) return;
+		double mass = ship.getMassTracker().getMass();
+		double err = spinRadPerSec - w.x;
+		if (Math.abs(err) > 0.01) {
+			double limit = Math.max(0.5, mass * 0.2);
+			double impulse = Math.max(-limit, Math.min(limit, err * mass * 0.05));
+			handle.applyAngularImpulse(new Vector3d(impulse, 0.0, 0.0));
+		}
 		if (level.getGameTime() % 20 == 0) {
-			Vector3d up = next.transform(new Vector3d(0.0, 1.0, 0.0));
-			LOGGER.info("POC SPIN uuid={} up=({}, {}, {}) omega_x={}", spinId, fmt(up.x), fmt(up.y), fmt(up.z), fmt(spinRadPerSec));
+			Vector3d up = ship.logicalPose().orientation().transform(new Vector3d(0.0, 1.0, 0.0));
+			Vector3d now = handle.getAngularVelocity(new Vector3d());
+			LOGGER.info("POC SPIN uuid={} up=({}, {}, {}) omega=({}, {}, {}) target_omega_x={}", spinId, fmt(up.x), fmt(up.y), fmt(up.z), fmt(now.x), fmt(now.y), fmt(now.z), fmt(spinRadPerSec));
 		}
 	}
 

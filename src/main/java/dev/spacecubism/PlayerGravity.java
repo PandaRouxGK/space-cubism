@@ -35,6 +35,8 @@ public final class PlayerGravity {
 	private static final Map<Integer, Vector3f> SERVER_UP = new HashMap<>();
 	private static final Map<UUID, Integer> SERVER_IDS = new HashMap<>();
 	private static final Map<Integer, Vector3f> SERVER_LAST_SENT = new HashMap<>();
+	private static final Map<UUID, String> LAST_TRACK = new HashMap<>();
+	private static long serverTicks;
 	// Client side, keyed by entity id: last received up vector and the previous one for partial-tick interpolation.
 	private static final Map<Integer, Vector3f> CLIENT_UP = new HashMap<>();
 	private static final Map<Integer, Vector3f> CLIENT_PREV = new HashMap<>();
@@ -42,7 +44,14 @@ public final class PlayerGravity {
 	private PlayerGravity() {}
 
 	public static void serverTick(MinecraftServer server) {
+		serverTicks++;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			SubLevel tracking = Sable.HELPER.getTrackingSubLevel(player);
+			String trackTag = tracking == null || tracking.isRemoved() ? "none" : tracking.getUniqueId().toString();
+			if (!trackTag.equals(LAST_TRACK.put(player.getUUID(), trackTag)) || (tracking != null && serverTicks % 20 == 0)) {
+				SpaceCubism.LOGGER.info("POC GRAVITY_TRACK player={} entity={} sublevel={} tracking={} pos=({}, {}, {})",
+					player.getGameProfile().name(), player.getId(), trackTag, tracking != null && !tracking.isRemoved(), fmt((float) player.getX()), fmt((float) player.getY()), fmt((float) player.getZ()));
+			}
 			int id = player.getId();
 			Vector3f current = SERVER_UP.get(id);
 			Vector3f target = targetUp(player);

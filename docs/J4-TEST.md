@@ -368,7 +368,7 @@ Serveur dédié (monde `spacej4run`, port 26017), un seul client `Dev`. Logs :
 
 ## 11. Suite J4 — gravité navire Sable (tentative), radiation qui décroît, traitement, non-régression
 
-### 11.1 Gravité du sub-level Sable en rotation — NON PROUVÉ
+### 11.1 Gravité du sub-level Sable en rotation — NON PROUVÉ (voir §12.1 pour la preuve J5)
 
 - Le chemin existe déjà dans `PlayerGravity.targetUp` : `Sable.HELPER.getTrackingSubLevel(player)` puis
   `subLevel.logicalPose().orientation().transform(0,1,0)` ; `GravityFramePayload` est envoyé à tous les joueurs
@@ -411,3 +411,61 @@ Serveur dédié (monde `spacej4run`, port 26017), un seul client `Dev`. Logs :
 - Gravitée sub-level Sable en rotation : preuve en jeu à obtenir (voir §11.1).
 - Passe de non-régression complète : atterrissages Luna/Mars/Vénus, air/oxygène, froid, pression, sas, HUD.
 - Recette du traitement anti-radiations non testée en établi (fichier de recette présent).
+
+## 12. Suite J5-1/J5-2 — gravité navire en rotation, non-régression, recette en établi
+
+Essai : serveur dédié port 26017, un client `Dev` (XMX 4G, `CUBISM_XMX=4G`), instance `test/cubism-sable-2641`.
+Logs : `test/cubism-sable-2641/j5-regression-server.log`, `j5-regression-client.log`.
+
+### 12.1 Gravité navire Sable en rotation — PROUVÉ (monde vide `space_cubism:space`)
+
+- Navire assemblé une fois (`POC ASSEMBLED ... uuid=81f4f663-... blocks=10 thruster=0,102,5 fuel=12000 mass=37`),
+  joueur posé via `/spacecubism board` (`POC BOARD ... pos=(0.5,101.53,5.5)`).
+- Rotation réelle par couple `RigidBodyHandle.applyTorqueImpulse` borné (axe X, consigne 10°/s) via
+  `/spacecubism spin 10`, aucune téléportation de rotation.
+- `POC SPIN` : `up` tourne de façon stable, ex. `(0.00,0.69,0.72)` → `(0.00,0.56,0.83)` ... → `(0.00,-0.53,0.85)`,
+  `omega=(0.16,0,0)` (`target_omega_x=0.17`).
+- Détection joueur sur le navire : `POC GRAVITY_TRACK player=Dev entity=114 sublevel=81f4f663-... tracking=true pos=(1.100,103.031,6.132)`.
+- `up` suit la rotation côté serveur pendant `tracking=true` :
+  `POC GRAVITY_SMOOTH player=Dev entity=114 up=(0.000,0.997,0.080) target=(0.000,0.873,0.488) remaining_angle=24.680 observers=1`
+  → `up=(0.000,0.989,0.148)` → `up=(0.000,0.978,0.207)`.
+- Côté client : `POC GRAVITY_CLIENT entity=114 up=(0.000,0.997,0.080) prev=(0.000,1.000,0.000)`
+  → `up=(0.000,0.989,0.148)` → `up=(0.000,0.978,0.207)`.
+- Limite : le joueur glisse et tombe du navire après ~1 s de rotation (`tracking` repasse à `false`). Essai en
+  créatif sans dégâts d'environnement. `POC GRAVITY_CLIENT_REMOTE` non capturé : un seul client autorisé
+  (2 clients d'autres chats actifs, pas de créneau RAM sûr pour un 2e client 4G) ; le chemin distant reste couvert par §7.
+- Capture : [sable-gravity-rotating.png](sable-gravity-rotating.png).
+
+### 12.2 Non-régression courte — rejouée
+
+- Atterrissages : `POC LANDED dim=space_cubism:luna ... y=48.35 ... result=PASS` (00:52:24),
+  `mars ... y=49.53 ... result=PASS` (00:53:48), `venus ... y=49.53 ... result=PASS` (00:54:17), `same_uuid=true`.
+- Air/oxygène sans casque (Luna, survie) : `POC OXYGEN ... air=0 ... protected=false hazardous=true helmet=false ... state=EMPTY` ;
+  avec casque + réserve : `protected=true ... charge=1500/1500 ... state=PROTECTED`.
+- Froid Luna : sans isolation `POC ENV ... temp_c=-130 ... thermal_protected=false cold_hazard=true` et
+  `POC ENV_COLD_HURT ... damage=2.0 thermal=false` ; avec isolation `thermal_protected=true cold_hazard=false`.
+- Mars : `POC ENV ... dim=space_cubism:mars temp_c=-60 pressure_milli=20 ... pressure_protected=false` (sans combinaison
+  renforcée) ; avec `reinforced_suit` `pressure_protected=true pressure_hazard=false`.
+- Vénus sans équipement (survie) : `POC ENV ... temp_c=460 pressure_milli=1290 ... heat_hazard=true pressure_hazard=true` ;
+  avec `heat_shield` + `reinforced_suit` : `heat_protected=true pressure_protected=true heat_hazard=false pressure_hazard=false`.
+- Radiation : sans `rad_shield` sur Luna `POC ENV_RAD ... dose_milli=27 ... rad_protected=false hazard=true` → 29 → 31 ;
+  avec `rad_shield` `dose_milli=38 ... rad_protected=true hazard=false`.
+- Sas : `POC AIRLOCK player=Dev pos=79,63,-9 pressurized=true sheltered=false` (bascule), puis salle fermée
+  `POC ENV_HUD ... sheltered=true` ; la preuve combinée `pressurized=true sheltered=true` reste celle de §10.
+- HUD : `POC ENV_HUD ... temp_c=460 pressure_milli=1290 ...` et
+  `POC OXYGEN_HUD ... text=Oxygène [░░░░░░░░░░] 0% ...` (danger), et sur Luna `POC ENV_HUD ... radiation_milli=29 sheltered=false`.
+- Note : 3 morts du joueur pendant l'essai (oxygène/radiation/chute en survie) ; respawn puis créatif pour isoler
+  les mesures. Serveur dédié arrêté après l'essai.
+
+### 12.3 Recette `antirad_shot` en établi — PROUVÉE en jeu
+
+- Établi réel placé et ouvert : `container.open` → `type=minecraft:crafting`, `containerId=2`, taille 10.
+- Grille remplie depuis l'inventaire (recette shapeless) : `slot1=minecraft:glowstone_dust`,
+  `slot2=minecraft:ice`, `slot3=minecraft:glass_bottle` → `slot0=space_cubism:antirad_shot` (count 1).
+- Résultat pris en inventaire (`container.click mode=quick_move`) : `hotbar[8] = space_cubism:antirad_shot`
+  (« Anti-Radiation Shot »).
+- Capture : [antirad-crafting-table.png](antirad-crafting-table.png).
+
+### 12.4 J5-3
+
+- Non commencé : laissé pour le tour suivant (sas avec porte et cycle automatique, équilibrage final).

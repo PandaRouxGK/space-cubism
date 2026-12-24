@@ -27,5 +27,7 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   température/pression (froid Luna, chaleur et pression Vénus, basse pression Mars), radiation Luna/Mars avec compteur
   et protection `rad_shield` ; radiation persistante (NBT par joueur), abri par blocs, sas pressurisé
   (`airlock_controller`), décroissance de la dose hors zone radioactive, traitement `antirad_shot`.
-  La gravité sur navire Sable en rotation reste à prouver. Voir [docs/J4-TEST.md](docs/J4-TEST.md).
+  J5-1 : gravité sur navire Sable en rotation prouvée en jeu (couple réel `applyTorqueImpulse`, `tracking=true`,
+  `up` suit la rotation serveur et client) ; non-régression courte rejouée ; recette `antirad_shot` testée en établi.
+  Voir [docs/J4-TEST.md](docs/J4-TEST.md) §12.
 - Licence : MIT (voir [LICENSE](LICENSE)).
