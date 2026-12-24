@@ -41,6 +41,7 @@ public class SpaceCubism implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		SpaceCubismBlocks.register();
+		LunaWorldgen.register();
 		PayloadTypeRegistry.clientboundPlay().register(GravityFramePayload.TYPE, GravityFramePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OpenHelpPayload.TYPE, OpenHelpPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OxygenPayload.TYPE, OxygenPayload.CODEC);

@@ -44,8 +44,8 @@
 			"generator": {
 				"type": "minecraft:noise",
 				"biome_source": {
-					"type": "minecraft:multi_noise",
-					"preset": "minecraft:overworld"
+					"type": "space_cubism:luna",
+					"biome": "space_cubism:luna_surface"
 				},
 				"settings": "cubism:seam",
 				"cubism": {

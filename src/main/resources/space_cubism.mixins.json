@@ -4,7 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"minVersion": "0.8",
 	"mixins": [
-		"EntitySubLevelUtilMixin"
+		"EntitySubLevelUtilMixin",
+		"LunaChunkGeneratorMixin",
+		"LunaNoiseGeneratorMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
