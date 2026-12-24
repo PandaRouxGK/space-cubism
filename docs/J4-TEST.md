@@ -655,3 +655,35 @@ pour les tests admin.
 - **Idées de planètes suivantes** : Mercure (chaleur extrême, pas d'atmosphère, cycle jour/nuit long), une lune
   glacée de Jupiter ou Saturne (froid et glace comme ressource), Titan (atmosphère dense, méthane, pression à
   gérer), ou un astéroïde sans gravité (mine de fer/glace, retour obligatoire à la base).
+
+## 16. J5-4 — fermeture des trois tests ouverts
+
+Tests du 24/12 entre 02:20 et 02:29, serveur 26017, deux clients (Dev et Bob), XMX 4G, sans correctif.
+
+### 16.1 Craft manuel de la réserve d'oxygène
+
+- Dev en survie dans l'Overworld, établi posé à côté de lui, ouvert par clic droit.
+- Ingrédients donnés puis placés à la main dans la grille 3×3 par clics : 4 lingots de fer, 1 fiole, 1 cartouche d'oxygène.
+- La case résultat affiche `space_cubism:oxygen_tank` (slot 0, count 1). Transfert dans l'inventaire par `quick_move`, puis fermeture.
+- `/clear Dev space_cubism:oxygen_tank 0` : « Found 1 matching item(s) on player Dev ».
+- Captures : `docs/j5e-craft.png` (grille + résultat), `docs/j5e-craft-inventory.png` (objet dans l'inventaire).
+
+### 16.2 Remplissage par cartouche au générateur (`source=canister`)
+
+- Dev avec une réserve endommagée (`minecraft:damage=1000`, charge 500/1500) et 1 cartouche. Générateur placé devant lui.
+- Clic droit sur le générateur : `POC OXYGEN_REFILL player=Dev charge=1500 max=1500 ice_consumed=false source=canister`.
+- Ligne suivante : `POC OXYGEN player=Dev … tank=true charge=1500/1500`.
+- Comptage après remplissage : `/clear Dev space_cubism:oxygen_canister 0` → « No items were found on player Dev ».
+- Capture : `docs/j5e-refill.png` (HUD réserve 100 %).
+
+### 16.3 Chaîne de quêtes à deux joueurs
+
+- Fichiers de quêtes remis à zéro pour les deux joueurs ; Dev et Bob connectés en même temps.
+- Départ : Bob est dans Luna, sa quête 1 passe `READY 1/1`. Dev est dans l'Overworld, sa quête 1 reste `ACTIVE 0/1`.
+- 02:27:11 : `quest claim` de Dev échoue (« Quête active : Premier pas sur la Lune … 0/1 »). Bob réclame la quête 1 : `POC QUEST_CHAIN_CLAIMED player=Bob quest=j5_luna_first_step reward="+10 XP" next=j5_luna_mine`. Le second claim de Bob échoue sur `j5_luna_mine` (0/1). Un seul `CLAIMED` dans le journal.
+- Dev atteint Luna : `POC QUEST_CHAIN_PROGRESS player=Dev quest=j5_luna_first_step` et `READY`. La liste de Bob ne change pas.
+- Dev réclame la quête 1. À 02:27:43, les deux listes sont identiques : `j5_luna_first_step[CLAIMED 1/1] j5_luna_mine[ACTIVE 0/1]` ; le second claim de Dev échoue sur `j5_luna_mine` (0/1).
+- Bob casse un vrai bloc sur Luna : `POC QUEST_CHAIN_PROGRESS player=Bob quest=j5_luna_mine objective=mine_block progress=1/1`, `READY`. Dev reste `j5_luna_mine[ACTIVE 0/1]` ; son claim échoue.
+- Bob réclame `j5_luna_mine` : `POC QUEST_CHAIN_CLAIMED … reward="2 Oxygen Canister" next=j5_luna_craft_tank`. `/clear Bob space_cubism:oxygen_canister 0` → « Found 2 matching item(s) » (récompense une seule fois). Le second claim de Bob échoue sur `j5_luna_craft_tank` (0/1). Dev reste `j5_luna_mine[ACTIVE 0/1]`.
+- Conclusion : progression séparée par joueur, aucune validation partagée, aucun déblocage ni récompense en double. Journaux : `test/cubism-sable-2641/j5e-tests.log`, `j5e-dev-client.log`, `j5e-bob-client.log`.
+- Aucun correctif nécessaire : le jar et le SHA-256 ne changent pas.
