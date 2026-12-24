@@ -37,4 +37,8 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   J5-4 : chaîne de 7 quêtes JSON de Luna à Vénus (atteindre, miner, fabriquer, rentrer à la base), cartouche
   d'oxygène et recettes de survie pour jouer chaque planète seule, aide EMI `survival_gear` et `oxygen_generator`.
   Voir [docs/J4-TEST.md](docs/J4-TEST.md) §15.
+- J6 : générateur de terrain dédié à Luna (`space_cubism:luna`) : régolithe gris clair, cratères de quatre tailles avec
+  rebord, éjectas et pic central, mers de basalte gris foncé, biome fixe `space_cubism:luna_surface` sans pluie, nuages,
+  végétation ni eau. Palette vanilla uniquement (Space Cubism n'a pas de bloc regolith). Test en jeu et captures :
+  [docs/J6-TEST.md](docs/J6-TEST.md).
 - Licence : MIT (voir [LICENSE](LICENSE)).
