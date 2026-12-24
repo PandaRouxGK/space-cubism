@@ -78,6 +78,77 @@
 						"2x Oxygen Canister",
 						"1x Hydrogen Cell"
 					]
+				},
+				{
+					"id": "canister_from_ice",
+					"inputs": [
+						"1x Ice",
+						"1x Glass Bottle"
+					],
+					"outputs": [
+						"2x Oxygen Canister"
+					]
+				},
+				{
+					"id": "canister_refill",
+					"inputs": [
+						"1x Oxygen Canister (or 1x Ice)"
+					],
+					"outputs": [
+						"Oxygen Tank full (5 min)"
+					]
+				}
+			]
+		},
+		{
+			"id": "survival_gear",
+			"name": "Survival Gear (crafting)",
+			"description": "Local crafts needed to survive alone on Luna, Mars and Venus.",
+			"recipes": [
+				{
+					"id": "space_suit_helmet",
+					"inputs": ["4x Iron Ingot", "1x Glass"],
+					"outputs": ["1x Space Suit Helmet"]
+				},
+				{
+					"id": "oxygen_tank",
+					"inputs": ["4x Iron Ingot", "1x Glass Bottle", "1x Oxygen Canister"],
+					"outputs": ["1x Oxygen Tank (1500 units, 5 min)"]
+				},
+				{
+					"id": "reinforced_suit",
+					"inputs": ["5x Iron Ingot", "2x Leather"],
+					"outputs": ["1x Reinforced Suit"]
+				},
+				{
+					"id": "thermal_insulation",
+					"inputs": ["3x White Wool", "2x Leather"],
+					"outputs": ["1x Thermal Insulation"]
+				},
+				{
+					"id": "heat_shield",
+					"inputs": ["4x Iron Ingot", "2x Glass", "1x Coal"],
+					"outputs": ["1x Heat Shield"]
+				},
+				{
+					"id": "rad_shield",
+					"inputs": ["5x Iron Ingot", "2x Copper Ingot"],
+					"outputs": ["1x Radiation Shield"]
+				},
+				{
+					"id": "antirad_shot",
+					"inputs": ["1x Glowstone Dust", "1x Ice", "1x Glass Bottle"],
+					"outputs": ["1x Anti-Radiation Shot (-50 mSv)"]
+				},
+				{
+					"id": "oxygen_generator",
+					"inputs": ["4x Iron Ingot", "1x Glass", "2x Copper Ingot"],
+					"outputs": ["1x Oxygen Generator"]
+				},
+				{
+					"id": "airlock_parts",
+					"inputs": ["8x Iron Ingot", "3x Glass", "1x Redstone"],
+					"outputs": ["1x Airlock Door", "1x Airlock Controller"]
 				}
 			]
 		},

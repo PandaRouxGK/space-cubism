@@ -97,7 +97,8 @@ public final class MachineHelp {
 		}
 		sb.append("path=").append(emiPath());
 		source.sendSuccess(() -> Component.literal(sb.toString()), false);
-		if (source.getEntity() instanceof ServerPlayer player && FabricLoader.getInstance().isModLoaded("emi")) {
+		if (source.getEntity() instanceof ServerPlayer player) {
+			// EMI is client-only: the server sends the request and the client opens it only when EMI is loaded.
 			ServerPlayNetworking.send(player, new OpenHelpPayload(m.id()));
 		}
 		return 1;

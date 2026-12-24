@@ -11,5 +11,6 @@
   "item.space_cubism.airlock_controller": "Airlock Controller",
   "block.space_cubism.airlock_door": "Airlock Door",
   "item.space_cubism.airlock_door": "Airlock Door",
-  "item.space_cubism.antirad_shot": "Anti-Radiation Shot"
+  "item.space_cubism.antirad_shot": "Anti-Radiation Shot",
+  "item.space_cubism.oxygen_canister": "Oxygen Canister"
 }

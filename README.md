@@ -34,4 +34,7 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   a été corrigée : orientation personnalisée Space Cubism retirée pour les joueurs suivis par Sable ; validée à 2 °/s
   (26 s sur le pont) et comparée à un armor stand ; drain d'air ×2 sur Mars et pression Vénus validés en survie.
   Voir [docs/J4-TEST.md](docs/J4-TEST.md) §12, §13 et §14.
+  J5-4 : chaîne de 7 quêtes JSON de Luna à Vénus (atteindre, miner, fabriquer, rentrer à la base), cartouche
+  d'oxygène et recettes de survie pour jouer chaque planète seule, aide EMI `survival_gear` et `oxygen_generator`.
+  Voir [docs/J4-TEST.md](docs/J4-TEST.md) §15.
 - Licence : MIT (voir [LICENSE](LICENSE)).

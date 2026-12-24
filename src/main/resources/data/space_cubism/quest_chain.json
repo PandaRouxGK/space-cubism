@@ -1,0 +1,80 @@
+{
+  "quests": [
+    {
+      "id": "j5_luna_first_step",
+      "title": "Premier pas sur la Lune",
+      "text": "Atteignez la surface de Luna.",
+      "objective": "reach_dimension",
+      "dimension": "space_cubism:luna",
+      "target": 1,
+      "reward": "+10 XP",
+      "reward_xp": 10
+    },
+    {
+      "id": "j5_luna_mine",
+      "title": "Miner sur Luna",
+      "text": "Minez un bloc sur Luna.",
+      "objective": "mine_block",
+      "dimension": "space_cubism:luna",
+      "block": "*",
+      "target": 1,
+      "reward": "2 Oxygen Canister",
+      "reward_item": "space_cubism:oxygen_canister",
+      "reward_count": 2
+    },
+    {
+      "id": "j5_luna_craft_tank",
+      "title": "Fabriquer une réserve d'oxygène",
+      "text": "Fabriquez une réserve d'oxygène (table de fabrication).",
+      "objective": "craft_item",
+      "item": "space_cubism:oxygen_tank",
+      "target": 1,
+      "reward": "1 Thermal Insulation",
+      "reward_item": "space_cubism:thermal_insulation",
+      "reward_count": 1
+    },
+    {
+      "id": "j5_mars_reach",
+      "title": "Cap sur Mars",
+      "text": "Atteignez Mars.",
+      "objective": "reach_dimension",
+      "dimension": "space_cubism:mars",
+      "target": 1,
+      "reward": "1 Reinforced Suit",
+      "reward_item": "space_cubism:reinforced_suit",
+      "reward_count": 1
+    },
+    {
+      "id": "j5_mars_return_base",
+      "title": "Retour à la base",
+      "text": "Rentrez à la base dans l'Overworld, près du point d'apparition.",
+      "objective": "return_to_base",
+      "dimension": "minecraft:overworld",
+      "target": 1,
+      "reward": "1 Heat Shield",
+      "reward_item": "space_cubism:heat_shield",
+      "reward_count": 1
+    },
+    {
+      "id": "j5_venus_reach",
+      "title": "Objectif Vénus",
+      "text": "Atteignez Vénus.",
+      "objective": "reach_dimension",
+      "dimension": "space_cubism:venus",
+      "target": 1,
+      "reward": "1 Radiation Shield",
+      "reward_item": "space_cubism:rad_shield",
+      "reward_count": 1
+    },
+    {
+      "id": "j5_venus_return_base",
+      "title": "Rapporter l'échantillon",
+      "text": "Rentrez à la base dans l'Overworld, près du point d'apparition.",
+      "objective": "return_to_base",
+      "dimension": "minecraft:overworld",
+      "target": 1,
+      "reward": "+50 XP",
+      "reward_xp": 50
+    }
+  ]
+}

@@ -591,3 +591,67 @@ Logs : `test/cubism-sable-2641/j5c-slide-before.log`, `j5c-slide-before-client.l
 - Mort à 01:52:08 (`Dev died`), soit 6 s après la téléportation (premier coup immédiat, puis un coup toutes
   les 2 s). Aucune chute ni autre dégât dans ce chrono.
 - Mars : les deux chiffres provisoires du §13.3 sont donc validés en survie.
+
+## 15. J5-4 — chaîne de quêtes et contenu par planète
+
+### 15.1 Chaîne livrée
+
+`data/space_cubism/quest_chain.json` contient 7 quêtes séquentielles. Une seule quête est active. Elle passe
+`READY` quand l'objectif est complet, puis `/spacecubism quest claim` donne la récompense et débloque la suivante.
+
+1. `j5_luna_first_step` — atteindre `space_cubism:luna` → +10 XP.
+2. `j5_luna_mine` — miner un bloc sur Luna (`PlayerBlockBreakEvents.AFTER`) → 2 cartouches d'oxygène.
+3. `j5_luna_craft_tank` — fabriquer `space_cubism:oxygen_tank` → 1 isolation thermique.
+4. `j5_mars_reach` — atteindre `space_cubism:mars` → 1 combinaison renforcée.
+5. `j5_mars_return_base` — rentrer dans l'Overworld à moins de 512 blocs de (0,5 ; 0,5) → 1 bouclier thermique.
+6. `j5_venus_reach` — atteindre `space_cubism:venus` → 1 bouclier anti-radiations.
+7. `j5_venus_return_base` — rentrer à la base → +50 XP.
+
+Commandes : `/spacecubism quest chain` (liste et état) et `/spacecubism quest claim`. Les quêtes périodiques
+journalières et hebdomadaires ne changent pas. `/spacecubism quest progress <id> <n>` accepte aussi un id de chaîne
+pour les tests admin.
+
+### 15.2 Contenu par planète
+
+- Nouvelle ressource : `space_cubism:oxygen_canister` (« Cartouche d'oxygène »). Recettes : 1 glace + 1 fiole
+  → 2 cartouches ; 4 boules de neige + 1 fiole → 1 cartouche. Elle remplit la réserve au générateur, comme la glace
+  (log `source=canister`).
+- Recettes de survie ajoutées pour jouer chaque planète seule : réserve d'oxygène, casque spatial, combinaison
+  renforcée, isolation thermique, bouclier thermique, bouclier anti-radiations, générateur d'oxygène, porte et
+  contrôleur de sas. Les 11 recettes sont reconnues par le serveur (`recipe give` : 11 × « Unlocked 1 recipe(s) »).
+- Aide : nouvelle machine `survival_gear` (9 recettes) et recettes `canister_from_ice` / `canister_refill` dans
+  `oxygen_generator`. EMI enregistre 5 machines (`POC HELP_EMI registered=true machines=5`) et ouvre les catégories
+  (`POC HELP_EMI_OPEN machine=survival_gear`, `machine=oxygen_generator`, capture `docs/emi-survival-gear.png`).
+
+### 15.3 Validation en jeu (02:13–02:17, serveur 26017, Dev)
+
+- Serveur : `POC QUEST_LOADED quests=18 chain=7`.
+- `j5_luna_first_step` : `POC QUEST_CHAIN_PROGRESS … progress=1/1`, `READY`, `CLAIMED … next=j5_luna_mine`
+  (session précédente, état conservé après redémarrage).
+- `j5_luna_mine` : passée `READY 1/1` par un vrai cassage de bloc sur Luna (`quest chain` l'affiche déjà `READY`
+  avant la commande de test).
+- `j5_luna_craft_tank` : créditée avec `/spacecubism quest progress j5_luna_craft_tank 1` (la détection en jeu
+  vérifie la présence de la réserve dans l'inventaire toutes les 10 ticks ; le craft manuel en établi n'a pas été
+  refait dans cette session, la recette est chargée et déblocable via `recipe give`).
+- `j5_mars_reach`, `j5_mars_return_base`, `j5_venus_reach`, `j5_venus_return_base` : validées par les vrais
+  déplacements (`/spacecubism tp mars|venus|overworld`), `READY` puis `CLAIMED` dans l'ordre.
+- Fin : `POC QUEST_CHAIN_CLAIMED … quest=j5_venus_return_base reward="+50 XP" next=none`,
+  `POC QUEST_CHAIN_DONE player=Dev`, liste finale : les 7 quêtes `CLAIMED 1/1`.
+- Correctif : `/spacecubism help <machine>` envoie maintenant toujours la demande au client ; EMI est client-only
+  et c'est le client qui vérifie sa présence. Avant, le serveur ne voyait pas EMI et n'ouvrait rien.
+- Journaux : `test/cubism-sable-2641/j5d-chain.log`, `j5d-final.log`, `j5d-final-client.log`.
+
+### 15.4 Ce qui reste ouvert pour Killian
+
+- **Contenu à trancher** : les récompenses de la chaîne donnent du matériel déjà utile sur la planète suivante
+  (isolation → Mars, combinaison → Vénus, etc.). À valider : faut-il aussi des plans, des blocs décoratifs ou des
+  échantillons par planète ? La carte de Luna, Mars et Vénus n'a pas de biome ni de structure dédiée.
+- **Équilibrage** : 7 quêtes suffisent pour un premier parcours ; les coûts des recettes de survie (fer, verre,
+  cuivre) sont à ajuster selon la difficulté voulue. La cartouche d'oxygène (2 pour 1 glace + 1 fiole) est plus
+  généreuse que la glace seule : à surveiller. Le rayon de 512 blocs pour la base est arbitraire.
+- **Tests à compléter** : refaire le craft manuel de la réserve en établi et le remplissage avec une cartouche
+  au générateur en survie (branche `source=canister`). Tester la chaîne à plusieurs joueurs et vérifier que la
+  progression périodique journalière/hebdomadaire reste indépendante.
+- **Idées de planètes suivantes** : Mercure (chaleur extrême, pas d'atmosphère, cycle jour/nuit long), une lune
+  glacée de Jupiter ou Saturne (froid et glace comme ressource), Titan (atmosphère dense, méthane, pression à
+  gérer), ou un astéroïde sans gravité (mine de fer/glace, retour obligatoire à la base).

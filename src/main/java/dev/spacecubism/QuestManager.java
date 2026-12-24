@@ -4,15 +4,23 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.InputStreamReader;
@@ -44,15 +52,22 @@ public final class QuestManager {
 
 	public record Quest(String id, Period period, String objective, int target, String description, String reward) {}
 
+	/** Sequential story quest: objective types reach_dimension, mine_block, craft_item, return_to_base. */
+	public record ChainQuest(String id, String title, String text, String objective, String dimension, String item,
+		String block, int target, String rewardText, int rewardXp, String rewardItem, int rewardCount) {}
+
 	public static final class Progress {
 		long periodKey;
 		int progress;
 		boolean completed;
+		boolean claimed;
 		long completedDay;
 	}
 
 	private static final List<Quest> QUESTS = new ArrayList<>();
+	private static final List<ChainQuest> CHAIN = new ArrayList<>();
 	private static boolean loaded;
+	private static int chainTicks;
 	private static final Map<java.util.UUID, Map<String, Progress>> PLAYERS = new LinkedHashMap<>();
 
 	private QuestManager() {}
@@ -75,15 +90,41 @@ public final class QuestManager {
 					o.get("objective").getAsString(), o.get("target").getAsInt(),
 					o.get("description").getAsString(), o.get("reward").getAsString()));
 			}
-			SpaceCubism.LOGGER.info("POC QUEST_LOADED quests={}", QUESTS.size());
+			try (var chainIn = QuestManager.class.getResourceAsStream("/data/space_cubism/quest_chain.json")) {
+				if (chainIn == null) {
+					SpaceCubism.LOGGER.error("POC QUEST_CHAIN_LOAD_FAILED resource missing");
+				} else {
+					JsonObject chainRoot = JsonParser.parseReader(new InputStreamReader(chainIn, StandardCharsets.UTF_8)).getAsJsonObject();
+					for (var element : chainRoot.getAsJsonArray("quests")) {
+						JsonObject o = element.getAsJsonObject();
+						CHAIN.add(new ChainQuest(o.get("id").getAsString(), optional(o, "title", o.get("id").getAsString()),
+							optional(o, "text", ""), o.get("objective").getAsString(), optional(o, "dimension", ""),
+							optional(o, "item", ""), optional(o, "block", "*"), o.get("target").getAsInt(),
+							optional(o, "reward", ""), o.has("reward_xp") ? o.get("reward_xp").getAsInt() : 0,
+							optional(o, "reward_item", ""), o.has("reward_count") ? o.get("reward_count").getAsInt() : 0));
+					}
+					SpaceCubism.LOGGER.info("POC QUEST_LOADED quests={} chain={}", QUESTS.size(), CHAIN.size());
+				}
+			} catch (Exception e) {
+				SpaceCubism.LOGGER.error("POC QUEST_CHAIN_LOAD_FAILED", e);
+			}
 		} catch (Exception e) {
 			SpaceCubism.LOGGER.error("POC QUEST_LOAD_FAILED", e);
 		}
 	}
 
+	private static String optional(JsonObject object, String key, String fallback) {
+		return object.has(key) ? object.get(key).getAsString() : fallback;
+	}
+
 	public static List<Quest> quests() {
 		ensureLoaded();
 		return List.copyOf(QUESTS);
+	}
+
+	public static List<ChainQuest> chainQuests() {
+		ensureLoaded();
+		return List.copyOf(CHAIN);
 	}
 
 	public static Quest quest(String id) {
@@ -116,6 +157,7 @@ public final class QuestManager {
 						p.periodKey = entry.getLongOr("period_key", 0L);
 						p.progress = entry.getIntOr("progress", 0);
 						p.completed = entry.getBooleanOr("completed", false);
+						p.claimed = entry.getBooleanOr("claimed", false);
 						p.completedDay = entry.getLongOr("completed_day", 0L);
 						map.put(entry.getStringOr("id", ""), p);
 					}
@@ -140,6 +182,7 @@ public final class QuestManager {
 				entry.putLong("period_key", e.getValue().periodKey);
 				entry.putInt("progress", e.getValue().progress);
 				entry.putBoolean("completed", e.getValue().completed);
+				entry.putBoolean("claimed", e.getValue().claimed);
 				entry.putLong("completed_day", e.getValue().completedDay);
 				list.add(entry);
 			}
@@ -229,6 +272,23 @@ public final class QuestManager {
 			source.sendFailure(Component.literal("A player is needed"));
 			return 0;
 		}
+		if (CHAIN.stream().anyMatch(c -> c.id().equals(questId))) {
+			Map<String, Progress> chainMap = load(player.level().getServer(), player.getUUID());
+			ChainQuest active = currentChain(chainMap);
+			if (active == null || !active.id().equals(questId)) {
+				source.sendFailure(Component.literal("Quest not active: " + questId + " (current=" + (active == null ? "none" : active.id()) + ")"));
+				return 0;
+			}
+			Progress cp = chainProgress(chainMap, active);
+			updateChain(player, chainMap, active, cp.progress + amount);
+			save(player.level().getServer(), player.getUUID(), chainMap);
+			SpaceCubism.LOGGER.info("POC QUEST_CHAIN_CREDIT player={} quest={} progress={}/{} completed={}",
+				player.getGameProfile().name(), active.id(), Math.min(cp.progress, active.target()), active.target(), cp.completed);
+			Progress finalCp = cp;
+			source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "%s [CHAIN %s] progress=%d/%d completed=%s",
+				active.id(), active.objective(), Math.min(finalCp.progress, active.target()), active.target(), finalCp.completed)), false);
+			return 1;
+		}
 		Quest quest = quest(questId);
 		if (quest == null) {
 			source.sendFailure(Component.literal("Unknown quest " + questId));
@@ -293,6 +353,182 @@ public final class QuestManager {
 		}
 		String text = sb.length() == 0 ? "(no completed quest)" : sb.toString();
 		SpaceCubism.LOGGER.info("POC QUEST_COMPLETED_LIST player={} text={}", player.getGameProfile().name(), text);
+		source.sendSuccess(() -> Component.literal(text), false);
+		return 1;
+	}
+
+	// ---- Sequential story chain (J5-4) ----
+
+	private static Item itemById(String id) {
+		if (id == null || id.isEmpty()) return null;
+		String[] parts = id.split(":", 2);
+		Identifier ident = parts.length == 2 ? Identifier.fromNamespaceAndPath(parts[0], parts[1])
+			: Identifier.fromNamespaceAndPath("minecraft", id);
+		return BuiltInRegistries.ITEM.getValue(ident);
+	}
+
+	private static int countItem(ServerPlayer player, String id) {
+		Item wanted = itemById(id);
+		if (wanted == null) return 0;
+		int count = 0;
+		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+			ItemStack stack = player.getInventory().getItem(i);
+			if (!stack.isEmpty() && stack.getItem() == wanted) count += stack.getCount();
+		}
+		return count;
+	}
+
+	private static ChainQuest currentChain(Map<String, Progress> map) {
+		for (ChainQuest q : CHAIN) {
+			Progress p = map.get(q.id());
+			if (p == null || !p.claimed) return q;
+		}
+		return null;
+	}
+
+	private static Progress chainProgress(Map<String, Progress> map, ChainQuest q) {
+		Progress p = map.get(q.id());
+		if (p == null) {
+			p = new Progress();
+			map.put(q.id(), p);
+		}
+		return p;
+	}
+
+	private static boolean updateChain(ServerPlayer player, Map<String, Progress> map, ChainQuest q, int value) {
+		Progress p = chainProgress(map, q);
+		if (p.completed) return false;
+		int next = Math.min(q.target(), Math.max(p.progress, value));
+		if (next == p.progress) return false;
+		p.progress = next;
+		SpaceCubism.LOGGER.info("POC QUEST_CHAIN_PROGRESS player={} quest={} objective={} progress={}/{}",
+			player.getGameProfile().name(), q.id(), q.objective(), p.progress, q.target());
+		if (p.progress >= q.target()) {
+			p.completed = true;
+			SpaceCubism.LOGGER.info("POC QUEST_CHAIN_READY player={} quest={} title=\"{}\" reward=\"{}\"",
+				player.getGameProfile().name(), q.id(), q.title(), q.rewardText());
+			player.sendSystemMessage(Component.literal("Quête prête : " + q.title() + " — /spacecubism quest claim"));
+		}
+		return true;
+	}
+
+	/** Real gameplay event: a player breaks a block. */
+	public static void onBlockBreak(Level level, Player player, BlockState state) {
+		if (!(player instanceof ServerPlayer sp)) return;
+		ensureLoaded();
+		Map<String, Progress> map = load(level.getServer(), sp.getUUID());
+		ChainQuest q = currentChain(map);
+		if (q == null || !q.objective().equals("mine_block")) return;
+		String dim = level.dimension().identifier().toString();
+		if (!q.dimension().isEmpty() && !q.dimension().equals(dim)) return;
+		if (q.block() != null && !q.block().isEmpty() && !"*".equals(q.block())) {
+			String broken = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+			if (!q.block().equals(broken)) return;
+		}
+		if (updateChain(sp, map, q, chainProgress(map, q).progress + 1)) {
+			save(level.getServer(), sp.getUUID(), map);
+		}
+	}
+
+	/** Server tick: checks reach, return to base and crafted item objectives. */
+	public static void tickChain(MinecraftServer server) {
+		ensureLoaded();
+		chainTicks++;
+		if (chainTicks % 10 != 0) return;
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			Map<String, Progress> map = load(server, player.getUUID());
+			ChainQuest q = currentChain(map);
+			if (q == null) continue;
+			Progress p = chainProgress(map, q);
+			if (p.completed) continue;
+			boolean dirty = false;
+			String dim = player.level().dimension().identifier().toString();
+			switch (q.objective()) {
+				case "reach_dimension" -> {
+					if (q.dimension().equals(dim)) dirty = updateChain(player, map, q, q.target());
+				}
+				case "return_to_base" -> {
+					if (q.dimension().equals(dim)) {
+						// Base area: within 512 blocks of the overworld origin (where /spacecubism tp overworld lands).
+						double dx = player.getX() - 0.5;
+						double dz = player.getZ() - 0.5;
+						if (dx * dx + dz * dz <= 512.0 * 512.0) dirty = updateChain(player, map, q, q.target());
+					}
+				}
+				case "craft_item" -> {
+					int have = countItem(player, q.item());
+					if (have > 0) dirty = updateChain(player, map, q, have);
+				}
+				default -> { }
+			}
+			if (dirty) save(server, player.getUUID(), map);
+		}
+	}
+
+	public static int claim(CommandSourceStack source) {
+		ensureLoaded();
+		if (!(source.getEntity() instanceof ServerPlayer player)) {
+			source.sendFailure(Component.literal("A player is needed"));
+			return 0;
+		}
+		MinecraftServer server = player.level().getServer();
+		Map<String, Progress> map = load(server, player.getUUID());
+		ChainQuest q = currentChain(map);
+		if (q == null) {
+			source.sendFailure(Component.literal("Toutes les quêtes sont terminées."));
+			return 0;
+		}
+		Progress p = chainProgress(map, q);
+		if (!p.completed) {
+			source.sendFailure(Component.literal("Quête active : " + q.title() + " — " + q.text() + " (" + p.progress + "/" + q.target() + ")"));
+			return 0;
+		}
+		if (q.rewardXp() > 0) player.giveExperiencePoints(q.rewardXp());
+		if (!q.rewardItem().isEmpty() && q.rewardCount() > 0) {
+			Item item = itemById(q.rewardItem());
+			if (item != null) {
+				ItemStack stack = new ItemStack(item, q.rewardCount());
+				if (!player.getInventory().add(stack)) {
+					net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), stack);
+					player.level().addFreshEntity(dropped);
+				}
+			}
+		}
+		p.claimed = true;
+		p.completedDay = currentDay(server);
+		ChainQuest next = currentChain(map);
+		SpaceCubism.LOGGER.info("POC QUEST_CHAIN_CLAIMED player={} quest={} reward=\"{}\" next={}",
+			player.getGameProfile().name(), q.id(), q.rewardText(), next == null ? "none" : next.id());
+		player.sendSystemMessage(Component.literal("Quête rendue : " + q.title() + " (" + q.rewardText() + ")"));
+		save(server, player.getUUID(), map);
+		if (next == null) {
+			SpaceCubism.LOGGER.info("POC QUEST_CHAIN_DONE player={}", player.getGameProfile().name());
+			player.sendSystemMessage(Component.literal("Chaîne de quêtes terminée."));
+		} else {
+			player.sendSystemMessage(Component.literal("Nouvelle quête : " + next.title() + " — " + next.text()));
+		}
+		source.sendSuccess(() -> Component.literal("claimed " + q.id() + " -> " + (next == null ? "DONE" : next.id())), false);
+		return 1;
+	}
+
+	public static int chainList(CommandSourceStack source) {
+		ensureLoaded();
+		if (!(source.getEntity() instanceof ServerPlayer player)) {
+			source.sendFailure(Component.literal("A player is needed"));
+			return 0;
+		}
+		Map<String, Progress> map = load(player.level().getServer(), player.getUUID());
+		ChainQuest current = currentChain(map);
+		StringBuilder sb = new StringBuilder();
+		for (ChainQuest q : CHAIN) {
+			Progress p = map.get(q.id());
+			String status = p != null && p.claimed ? "CLAIMED" : p != null && p.completed ? "READY" : q == current ? "ACTIVE" : "LOCKED";
+			int prog = p == null ? 0 : Math.min(p.progress, q.target());
+			sb.append(q.id()).append('[').append(status).append(' ').append(prog).append('/').append(q.target()).append("] ");
+		}
+		String text = sb.toString().trim();
+		SpaceCubism.LOGGER.info("POC QUEST_CHAIN_LIST player={} current={} text={}", player.getGameProfile().name(),
+			current == null ? "none" : current.id(), text);
 		source.sendSuccess(() -> Component.literal(text), false);
 		return 1;
 	}

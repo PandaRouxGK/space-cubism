@@ -26,6 +26,7 @@ public final class SpaceCubismBlocks {
 		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "antirad_shot"),
 		new AntiradShotItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "antirad_shot"))).stacksTo(1)));
 	public static final Item OXYGEN_TANK = durableItem("oxygen_tank", OxygenManager.TANK_MAX);
+	public static final Item OXYGEN_CANISTER = simpleItem("oxygen_canister", 16);
 	public static final Block OXYGEN_GENERATOR = block("oxygen_generator", new OxygenGeneratorBlock(properties("oxygen_generator")));
 	public static final Item OXYGEN_GENERATOR_ITEM = item(OXYGEN_GENERATOR);
 	public static final Block AIRLOCK_CONTROLLER = block("airlock_controller", new AirlockControllerBlock(properties("airlock_controller")));

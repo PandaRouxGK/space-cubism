@@ -59,6 +59,7 @@ public final class EmiHelpPlugin implements EmiPlugin {
 			case "thruster" -> SpaceCubismBlocks.THRUSTER;
 			case "fuel_refinery" -> Items.BLAST_FURNACE;
 			case "oxygen_generator" -> Items.GLASS;
+			case "survival_gear" -> SpaceCubismBlocks.OXYGEN_TANK;
 			default -> Items.IRON_BLOCK;
 		};
 	}
@@ -75,6 +76,17 @@ public final class EmiHelpPlugin implements EmiPlugin {
 		if (t.contains("iron ingot")) return Items.IRON_INGOT;
 		if (t.contains("iron block")) return Items.IRON_BLOCK;
 		if (t.contains("thruster")) return SpaceCubismBlocks.THRUSTER.asItem();
+		if (t.contains("canister") && !t.contains("oxygen tank")) return SpaceCubismBlocks.OXYGEN_CANISTER;
+		if (t.contains("oxygen tank")) return SpaceCubismBlocks.OXYGEN_TANK;
+		if (t.contains("helmet")) return SpaceCubismBlocks.SPACE_SUIT_HELMET;
+		if (t.contains("reinforced")) return SpaceCubismBlocks.REINFORCED_SUIT;
+		if (t.contains("thermal")) return SpaceCubismBlocks.THERMAL_INSULATION;
+		if (t.contains("heat shield")) return SpaceCubismBlocks.HEAT_SHIELD;
+		if (t.contains("radiation shield")) return SpaceCubismBlocks.RAD_SHIELD;
+		if (t.contains("anti-radiation")) return SpaceCubismBlocks.ANTIRAD_SHOT;
+		if (t.contains("oxygen generator")) return SpaceCubismBlocks.OXYGEN_GENERATOR_ITEM;
+		if (t.contains("airlock door")) return SpaceCubismBlocks.AIRLOCK_DOOR_ITEM;
+		if (t.contains("airlock controller")) return SpaceCubismBlocks.AIRLOCK_CONTROLLER_ITEM;
 		if (t.contains("oxygen")) return Items.GLASS_BOTTLE;
 		if (t.contains("fuel")) return Items.LAVA_BUCKET;
 		if (t.contains("hydrogen")) return Items.WATER_BUCKET;

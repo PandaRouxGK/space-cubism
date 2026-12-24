@@ -47,6 +47,9 @@ public class SpaceCubism implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(PlayerGravity::serverTick);
 		ServerTickEvents.END_SERVER_TICK.register(OxygenManager::tick);
 		ServerTickEvents.END_SERVER_TICK.register(EnvironmentManager::tick);
+		ServerTickEvents.END_SERVER_TICK.register(QuestManager::tickChain);
+		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) ->
+			QuestManager.onBlockBreak(level, player, state));
 		ServerLifecycleEvents.SERVER_STARTED.register(OxygenManager::load);
 		ServerLifecycleEvents.SERVER_STARTED.register(EnvironmentManager::load);
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> { OxygenManager.saveQuit(handler.player); EnvironmentManager.saveQuit(handler.player); });
@@ -88,6 +91,8 @@ public class SpaceCubism implements ModInitializer {
 						.then(Commands.argument("id", StringArgument.word())
 							.then(Commands.argument("amount", IntegerArgument.integer(1, 1000))
 								.executes(context -> QuestManager.credit(context.getSource(), StringArgument.getString(context, "id"), IntegerArgument.getInteger(context, "amount"))))))
+					.then(Commands.literal("chain").executes(context -> QuestManager.chainList(context.getSource())))
+					.then(Commands.literal("claim").executes(context -> QuestManager.claim(context.getSource())))
 					.then(Commands.literal("completed").executes(context -> QuestManager.completed(context.getSource()))))
 				.then(Commands.literal("oxygen")
 					.executes(context -> OxygenManager.status(context.getSource().getPlayerOrException(), 0))

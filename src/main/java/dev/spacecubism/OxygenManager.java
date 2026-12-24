@@ -113,23 +113,34 @@ public final class OxygenManager {
 			return false;
 		}
 		Item ice = net.minecraft.world.item.Items.ICE;
-		boolean consumed = false;
+		Item canister = item("oxygen_canister");
+		String source = null;
 		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
 			ItemStack stack = player.getInventory().getItem(i);
 			if (!stack.isEmpty() && stack.getItem() == ice) {
 				stack.shrink(1);
-				consumed = true;
+				source = "ice";
 				break;
 			}
 		}
-		if (!consumed) {
-			player.sendSystemMessage(Component.literal("Il faut 1 Glace pour remplir la réserve d'oxygène."));
+		if (source == null) {
+			for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+				ItemStack stack = player.getInventory().getItem(i);
+				if (!stack.isEmpty() && stack.getItem() == canister) {
+					stack.shrink(1);
+					source = "canister";
+					break;
+				}
+			}
+		}
+		if (source == null) {
+			player.sendSystemMessage(Component.literal("Il faut 1 Glace ou 1 Cartouche d'oxygène pour remplir la réserve."));
 			return false;
 		}
 		tank.setDamageValue(0);
-		player.sendSystemMessage(Component.literal("Réserve d'oxygène remplie (1 Glace consommée)."));
-		SpaceCubism.LOGGER.info("POC OXYGEN_REFILL player={} charge={} max={} ice_consumed=true", player.getGameProfile().name(),
-			tankCharge(player), tankMax(player));
+		player.sendSystemMessage(Component.literal("Réserve d'oxygène remplie (1 " + (source.equals("ice") ? "Glace" : "Cartouche d'oxygène") + " consommée)."));
+		SpaceCubism.LOGGER.info("POC OXYGEN_REFILL player={} charge={} max={} ice_consumed={} source={}", player.getGameProfile().name(),
+			tankCharge(player), tankMax(player), source.equals("ice"), source);
 		return true;
 	}
 

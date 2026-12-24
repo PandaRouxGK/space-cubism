@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:glass_bottle",
+    "space_cubism:oxygen_canister"
+  ],
+  "result": {
+    "count": 1,
+    "id": "space_cubism:oxygen_tank"
+  }
+}
