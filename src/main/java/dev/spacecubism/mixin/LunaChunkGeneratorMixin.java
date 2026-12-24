@@ -3,7 +3,7 @@ package dev.spacecubism.mixin;
 import dev.cubism.cube.SeamLayout;
 import dev.cubism.mixin.worldgen.RandomStateAccessor;
 import dev.spacecubism.LunaBiomeSource;
-import dev.spacecubism.LunarDensityFunction;
+import dev.spacecubism.LunaRouterAccess;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -40,13 +40,6 @@ public abstract class LunaChunkGeneratorMixin {
 		}
 		RandomStateAccessor accessor = (RandomStateAccessor) (Object) randomState;
 		NoiseRouter base = accessor.cubism$getRouter();
-		accessor.cubism$setRouter(withLunaDensity(base, layout));
-	}
-
-	static NoiseRouter withLunaDensity(NoiseRouter base, SeamLayout layout) {
-		return new NoiseRouter(
-			base.temperature(), base.vegetation(), base.continents(), base.erosion(), base.depth(), base.ridges(),
-			base.chunkSurfaceLevel(), new LunarDensityFunction(layout)
-		);
+		accessor.cubism$setRouter(LunaRouterAccess.withLunaDensity(base, layout));
 	}
 }

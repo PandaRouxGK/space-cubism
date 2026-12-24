@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.cubism.cube.SeamLayout;
 import dev.spacecubism.LunaBiomeSource;
+import dev.spacecubism.LunaRouterAccess;
 import dev.spacecubism.LunarMaterialRule;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.block.Blocks;
@@ -32,7 +33,7 @@ public abstract class LunaNoiseGeneratorMixin {
 	private NoiseRouter spacecubism$lunaRouter(NoiseGeneratorSettings settings, Operation<NoiseRouter> original) {
 		NoiseRouter base = original.call(settings);
 		SeamLayout layout = lunaLayout();
-		return layout == null ? base : LunaChunkGeneratorMixin.withLunaDensity(base, layout);
+		return layout == null ? base : LunaRouterAccess.withLunaDensity(base, layout);
 	}
 
 	@WrapOperation(
