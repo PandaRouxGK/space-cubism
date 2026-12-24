@@ -520,3 +520,74 @@ Logs : `test/cubism-sable-2641/j5b-server.log`, `j5b-client.log`. Serveur dédi�
   n'ont pas été validés par une mesure de mort chronométrée en survie (le joueur est mort pendant l'essai de
   durée de réserve, probablement d'une chute après téléportation).
 - Correctif : en créatif, aucun dégât d'environnement (oxygène, froid, chaleur, pression, radiation).
+
+## 14. Glissade sur navire en rotation — cause trouvée et corrigée ; validations survie
+
+Logs : `test/cubism-sable-2641/j5c-slide-before.log`, `j5c-slide-before-client.log`, `j5c-mars-clean.log`,
+`j5c-venus-clean.log`, `j5c-client.log`.
+
+### 14.1 Instrumentation par tick
+
+- `POC SLIDE_SRV` : tick, position, vitesse, `onGround`, `ship_pos`, `ship_up`, coordonnée locale du joueur dans le
+  repère du sub-level, position théorique du point d'ancrage et écart `err` (blocs).
+- `POC SLIDE_AS` : même mesure pour chaque armor stand à moins de 8 blocs du navire.
+- `POC SLIDE_CLIENT` : position, vitesse, `onGround`, `tracking` côté client, chaque tick.
+
+### 14.2 Mesures avant correction
+
+- 2 °/s pendant 26 s : joueur `tracking=true`, `onGround=true`, `up=(0.000, 0.999, 0.038)` → `(0.000, 0.850, 0.527)` ;
+  `err` monte par paliers de 0,04 à 0,50 puis 1,33 (paquets de position à 1 Hz), mais le joueur reste sur le pont.
+- 10 °/s : le joueur reste sur le pont jusqu'à `up=(0.000, 0.979, 0.205)`, `err=0.753` ; au tick suivant
+  `tracking=false` et le joueur tombe (`pos=(4511.500, 102.463, 4511.771)`). Côté client, à 01:42:28, il est à
+  `z=4513.272` alors que le serveur le voit à `z=4514.871` : décalage d'environ 1,6 bloc.
+- Armor stand sur le même navire : `tracking=true` en continu, `err=0.004` → `0.052` sur la même période ; il ne
+  tombe pas avant le joueur. Ce n'est donc pas Sable qui lâche les entités du navire.
+
+### 14.3 Cause exacte (côté Space Cubism)
+
+- `EntitySubLevelUtilMixin.spacecubism$orientation` / `spacecubism$hasOrientation` renvoyaient une orientation
+  personnalisée (le `up` lissé de `PlayerGravity`) pour tout joueur, y compris quand Sable le suit déjà sur un
+  sub-level.
+- Or Sable lit ce crochet dans `dev.ryanhcode.sable.sublevel.entity_collision.SubLevelEntityCollision`
+  (`EntitySubLevelUtil.getCustomEntityOrientation(entity, partial)` aux offsets 228 et 825 de la méthode) pour
+  orienter la boîte de collision et la direction « up » de l'entité.
+- Le joueur recevait donc le repère lissé de Space Cubism, en retard sur la coque, au lieu du repère exact du navire.
+  L'armor stand, sans orientation personnalisée, recevait le repère Sable et restait sur le pont.
+- Aucun correctif n'est nécessaire dans Sable ni dans Cubism.
+
+### 14.4 Correctif Space Cubism
+
+- `PlayerGravity.orientation` et `PlayerGravity.hasOrientation` renvoient maintenant `null` / `false` quand
+  `Sable.HELPER.getTrackingSubLevel(entity)` est non nul et non supprimé. Sable porte et oriente alors le joueur
+  avec le repère du navire comme les autres entités. Le lissage reste actif uniquement hors sub-level Sable
+  (gravité Cubism).
+
+### 14.5 Mesures après correction (même instrumentation)
+
+- 2 °/s pendant 26 s : joueur `tracking=true`, `onGround=true` tout du long ; `err=0.011` → `0.165` ;
+  `up` jusqu'à `(0.000, 0.850, 0.527)` ; armor stand `err=0.084` → `0.137`. Le joueur reste sur le navire.
+- 10 °/s : joueur `tracking=true`, `onGround=true`, `err` de `0.022` à `0.238` jusqu'à `up=(0.000, 0.721, 0.693)`.
+  Au tick 1201, le joueur ET l'armor stand quittent le pont au même tick (`tracking=false` pour les deux,
+  `err=8.725` pour l'armor stand). À ce stade le pont est incliné d'environ 44° : c'est la physique normale
+  (la gravité fait glisser les deux entités), pas une désynchronisation du joueur.
+
+### 14.6 Validation survie — Mars, drain d'air ×2
+
+- Plateforme en pierre à `(0, 130, 0.5)` dans `space_cubism:mars`, téléportation sur la plateforme, `thermal_insulation`
+  seulement (pas de combinaison, pas de casque, pas de chute).
+- `POC OXYGEN` : `air=160` à 01:50:56, `120`, `80`, `40`, `0` à 01:51:00, soit **5 s** pour vider 200 unités
+  (40/s = 20/s ×2).
+- Premier `POC OXYGEN_HURT damage=4.0` à 01:51:00 (`hp=20`), puis toutes les 2 s (01:51:02, 01:51:04).
+  La basse pression ajoute `1` dégât toutes les 2 s après 4 s. Mort à 01:51:04 (`Dev suffocated in a wall`),
+  soit 8 s après l'arrivée sur Mars. Aucune chute dans ce chrono.
+
+### 14.7 Validation survie — Vénus, pression 4 dégâts / 2 s
+
+- Plateforme en pierre à `(0, 130, 0.5)` dans `space_cubism:venus`, casque spatial + réserve d'oxygène +
+  `heat_shield` + `rad_shield`, sans combinaison renforcée.
+- `POC ENV` : `heat_protected=true`, `pressure_protected=false`, `heat_hazard=false`, `pressure_hazard=true`.
+  Seuls des `POC ENV_PRESSURE_HURT damage=4.0` apparaissent : 01:52:02 (`hp=16`), 01:52:04 (`hp=11.5`),
+  01:52:06 (`hp=5.33`), 01:52:08 (`hp=0.0`).
+- Mort à 01:52:08 (`Dev died`), soit 6 s après la téléportation (premier coup immédiat, puis un coup toutes
+  les 2 s). Aucune chute ni autre dégât dans ce chrono.
+- Mars : les deux chiffres provisoires du §13.3 sont donc validés en survie.

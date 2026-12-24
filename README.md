@@ -31,5 +31,7 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   `up` suit la rotation serveur et client) ; non-régression courte rejouée ; recette `antirad_shot` testée en établi.
   J5b : sas avec porte `airlock_door` et cycle automatique 3 s (verrouillé pendant le cycle, fermeture auto 4 s),
   créatif sans dégâts d'environnement, pression Vénus rééquilibrée ; la glissade du joueur sur navire en rotation
-  reste non résolue. Voir [docs/J4-TEST.md](docs/J4-TEST.md) §12 et §13.
+  a été corrigée : orientation personnalisée Space Cubism retirée pour les joueurs suivis par Sable ; validée à 2 °/s
+  (26 s sur le pont) et comparée à un armor stand ; drain d'air ×2 sur Mars et pression Vénus validés en survie.
+  Voir [docs/J4-TEST.md](docs/J4-TEST.md) §12, §13 et §14.
 - Licence : MIT (voir [LICENSE](LICENSE)).

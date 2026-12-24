@@ -8,13 +8,15 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
 import java.util.HashMap;
@@ -37,23 +39,14 @@ public final class PlayerGravity {
 	private static final Map<UUID, Integer> SERVER_IDS = new HashMap<>();
 	private static final Map<Integer, Vector3f> SERVER_LAST_SENT = new HashMap<>();
 	private static final Map<UUID, String> LAST_TRACK = new HashMap<>();
-	private static final Map<UUID, DeckState> DECK = new HashMap<>();
+	private static final Map<UUID, DeckLocal> SLIDE_PLAYER = new HashMap<>();
+	private static final Map<UUID, DeckLocal> SLIDE_AS = new HashMap<>();
 	private static long serverTicks;
-
-	/** Deck lock state: the player keeps this position in the sub-level frame while standing on the deck. */
-	private static final class DeckState {
-		final UUID ship;
-		final Vector3d local;
-		long tick;
-		DeckState(UUID ship, Vector3d local, long tick) {
-			this.ship = ship;
-			this.local = local;
-			this.tick = tick;
-		}
-	}
 	// Client side, keyed by entity id: last received up vector and the previous one for partial-tick interpolation.
 	private static final Map<Integer, Vector3f> CLIENT_UP = new HashMap<>();
 	private static final Map<Integer, Vector3f> CLIENT_PREV = new HashMap<>();
+
+	private record DeckLocal(String ship, Vector3d local, long tick) {}
 
 	private PlayerGravity() {}
 
@@ -66,16 +59,23 @@ public final class PlayerGravity {
 				SpaceCubism.LOGGER.info("POC GRAVITY_TRACK player={} entity={} sublevel={} tracking={} pos=({}, {}, {})",
 					player.getGameProfile().name(), player.getId(), trackTag, tracking != null && !tracking.isRemoved(), fmt((float) player.getX()), fmt((float) player.getY()), fmt((float) player.getZ()));
 			}
-			if (tracking != null && !tracking.isRemoved() && !player.isSpectator() && !player.isPassenger()) {
-				shipDeckLock(player, tracking);
+			boolean tracked = tracking != null && !tracking.isRemoved();
+			slideLogPlayer(player, tracked ? tracking : null);
+			if (tracked) {
+				SubLevel ship = tracking;
+				Vector3dc sp = ship.logicalPose().position();
+				AABB box = new AABB(sp.x() - 8, sp.y() - 8, sp.z() - 8, sp.x() + 8, sp.y() + 8, sp.z() + 8);
+				for (Entity e : ((ServerLevel) player.level()).getEntities((Entity) null, box, ent -> ent instanceof ArmorStand)) {
+					logArmorStand(e, ship);
+				}
 			} else {
-				DECK.remove(player.getUUID());
+				SLIDE_PLAYER.remove(player.getUUID());
 			}
+			// No position correction here: pure Sable behavior is measured first.
 			int id = player.getId();
 			Vector3f current = SERVER_UP.get(id);
 			Vector3f target = targetUp(player);
 			if (current == null) {
-				// Start on the wanted direction when a player joins.
 				current = new Vector3f(target);
 				SERVER_UP.put(id, current);
 			} else {
@@ -100,58 +100,57 @@ public final class PlayerGravity {
 		}
 	}
 
-	/**
-	 * Keeps a tracked player on the deck of a rotating Sable sub-level. While grounded, the player keeps its
-	 * position in the sub-level frame: the ship rotation carries it and slow sliding is cancelled. Fast local
-	 * movement (walking) is accepted. When airborne, world gravity is replaced by sub-level gravity.
-	 */
-	private static void shipDeckLock(ServerPlayer player, SubLevel subLevel) {
-		Quaterniondc orientation = subLevel.logicalPose().orientation();
-		Vector3d shipUp = orientation.transform(new Vector3d(0.0, 1.0, 0.0));
-		if (shipUp.lengthSquared() <= 1.0e-9) {
+	private static void slideLogPlayer(ServerPlayer player, SubLevel ship) {
+		if (ship == null) {
 			return;
 		}
-		shipUp.normalize();
-		boolean flying = player.getAbilities().flying;
-		DeckState previous = DECK.get(player.getUUID());
-		boolean grace = previous != null && previous.ship.equals(subLevel.getUniqueId()) && serverTicks - previous.tick <= 6;
-		boolean jumping = player.getDeltaMovement().y > 0.2;
-		if (!flying && !jumping && (player.onGround() || grace)) {
-			Vector3d localNow = subLevel.logicalPose().transformPositionInverse(new Vector3d(player.getX(), player.getY(), player.getZ()), new Vector3d());
-			DeckState state = previous;
-			if (state == null || !state.ship.equals(subLevel.getUniqueId()) || state.tick != serverTicks - 1) {
-				state = new DeckState(subLevel.getUniqueId(), localNow, serverTicks);
-				DECK.put(player.getUUID(), state);
-			} else {
-				// Keep the deck height and the local X/Z; accept local movement only when the player really walks.
-				Vec3 dm = player.getDeltaMovement();
-				double walkSpeed = Math.hypot(dm.x, dm.z);
-				if (walkSpeed > 0.08) {
-					state.local.x = localNow.x;
-					state.local.z = localNow.z;
-				}
-				state.tick = serverTicks;
-			}
-			Vector3d want = subLevel.logicalPose().transformPosition(new Vector3d(state.local));
-			if (want.distanceSquared(player.getX(), player.getY(), player.getZ()) > 1.0e-6) {
-				player.setDeltaMovement(Vec3.ZERO);
-				player.teleport(new TeleportTransition((ServerLevel) player.level(), new Vec3(want.x, want.y, want.z), Vec3.ZERO, player.getYRot(), player.getXRot(), TeleportTransition.DO_NOTHING));
-			}
-			if (serverTicks % 10 == 0) {
-				SpaceCubism.LOGGER.info("POC GRAVITY_LOCK player={} entity={} sublevel={} on_ground=true local=({}, {}, {}) pos=({}, {}, {}) up=({}, {}, {})",
-					player.getGameProfile().name(), player.getId(), subLevel.getUniqueId(),
-					fmt((float) state.local.x), fmt((float) state.local.y), fmt((float) state.local.z),
-					fmt((float) player.getX()), fmt((float) player.getY()), fmt((float) player.getZ()),
-					fmt((float) shipUp.x), fmt((float) shipUp.y), fmt((float) shipUp.z));
-			}
-		} else {
-			DECK.remove(player.getUUID());
-			if (!flying) {
-				// Vanilla applies 0.08 down each tick on world Y: cancel it, then apply 0.08 down along the ship.
-				double g = 0.08;
-				player.addDeltaMovement(new Vec3(-shipUp.x * g, (1.0 - shipUp.y) * g, -shipUp.z * g));
-			}
+		Vector3d pos = new Vector3d(player.getX(), player.getY(), player.getZ());
+		Vector3d localNow = ship.logicalPose().transformPositionInverse(pos, new Vector3d());
+		DeckLocal st = SLIDE_PLAYER.get(player.getUUID());
+		if (st == null || !st.ship().equals(ship.getUniqueId().toString())) {
+			st = new DeckLocal(ship.getUniqueId().toString(), localNow, serverTicks);
+			SLIDE_PLAYER.put(player.getUUID(), st);
+			SpaceCubism.LOGGER.info("POC SLIDE_SRV_TRACK sublevel={} local0=({}, {}, {}) pos=({}, {}, {})",
+				ship.getUniqueId(), fmt((float) localNow.x), fmt((float) localNow.y), fmt((float) localNow.z),
+				fmt((float) pos.x), fmt((float) pos.y), fmt((float) pos.z));
 		}
+		Vector3d theo = ship.logicalPose().transformPosition(new Vector3d(st.local()));
+		double err = pos.distance(theo);
+		Vec3 vel = player.getDeltaMovement();
+		Vector3dc sp = ship.logicalPose().position();
+		Vector3d up = ship.logicalPose().orientation().transform(new Vector3d(0, 1, 0));
+		SpaceCubism.LOGGER.info("POC SLIDE_SRV tick={} tracking=true pos=({}, {}, {}) vel=({}, {}, {}) onGround={} ship_pos=({}, {}, {}) ship_up=({}, {}, {}) local=({}, {}, {}) theo=({}, {}, {}) err={} drift=({}, {}, {})",
+			serverTicks, fmt((float) pos.x), fmt((float) pos.y), fmt((float) pos.z),
+			fmt((float) vel.x), fmt((float) vel.y), fmt((float) vel.z), player.onGround(),
+			fmt((float) sp.x()), fmt((float) sp.y()), fmt((float) sp.z()),
+			fmt((float) up.x), fmt((float) up.y), fmt((float) up.z),
+			fmt((float) localNow.x), fmt((float) localNow.y), fmt((float) localNow.z),
+			fmt((float) theo.x), fmt((float) theo.y), fmt((float) theo.z),
+			fmt((float) err),
+			fmt((float) (localNow.x - st.local().x)), fmt((float) (localNow.y - st.local().y)), fmt((float) (localNow.z - st.local().z)));
+	}
+
+	private static void logArmorStand(Entity e, SubLevel ship) {
+		Vector3d pos = new Vector3d(e.getX(), e.getY(), e.getZ());
+		Vector3d localNow = ship.logicalPose().transformPositionInverse(pos, new Vector3d());
+		DeckLocal st = SLIDE_AS.get(e.getUUID());
+		if (st == null || !st.ship().equals(ship.getUniqueId().toString())) {
+			st = new DeckLocal(ship.getUniqueId().toString(), localNow, serverTicks);
+			SLIDE_AS.put(e.getUUID(), st);
+			SpaceCubism.LOGGER.info("POC SLIDE_AS_TRACK entity={} id={} local0=({}, {}, {}) pos=({}, {}, {})",
+				e.getType().toString(), e.getId(), fmt((float) localNow.x), fmt((float) localNow.y), fmt((float) localNow.z),
+				fmt((float) pos.x), fmt((float) pos.y), fmt((float) pos.z));
+		}
+		Vector3d theo = ship.logicalPose().transformPosition(new Vector3d(st.local()));
+		double err = pos.distance(theo);
+		Vec3 vel = e.getDeltaMovement();
+		SubLevel track = Sable.HELPER.getTrackingSubLevel(e);
+		SpaceCubism.LOGGER.info("POC SLIDE_AS tick={} entity={} id={} tracking={} pos=({}, {}, {}) vel=({}, {}, {}) onGround={} err={} drift=({}, {}, {})",
+			serverTicks, e.getType().toString(), e.getId(), track != null && !track.isRemoved(),
+			fmt((float) pos.x), fmt((float) pos.y), fmt((float) pos.z),
+			fmt((float) vel.x), fmt((float) vel.y), fmt((float) vel.z), e.onGround(),
+			fmt((float) err),
+			fmt((float) (localNow.x - st.local().x)), fmt((float) (localNow.y - st.local().y)), fmt((float) (localNow.z - st.local().z)));
 	}
 
 	/** Wanted up for a player: Sable sub-level up when standing on/tracked by a sub-level, else Cubism up. */
@@ -161,7 +160,6 @@ public final class PlayerGravity {
 			Vector3d up = subLevel.logicalPose().orientation().transform(new Vector3d(0.0, 1.0, 0.0));
 			if (up.lengthSquared() > 1.0e-9) {
 				up.normalize();
-				// Keep the turn on the shortest path: if the sub-level rotates continuously the up follows it directly.
 				return new Vector3f((float) up.x, (float) up.y, (float) up.z);
 			}
 		}
@@ -171,7 +169,6 @@ public final class PlayerGravity {
 			int region = layout.regionAt((int) Math.floor(player.getX()), (int) Math.floor(player.getZ()));
 			Vec3 pull;
 			if (region >= 0 && region != SeamLayout.SPACE) {
-				// Cube frame for this face region, then Cubism's pull, then back to the storage frame.
 				Vec3 cube = layout.cubeOffset(region, player.getX(), player.getY(), player.getZ());
 				Vec3 cubePull = layout.gravity.spacePull(cube.x, cube.y, cube.z);
 				if (cubePull == null || cubePull.lengthSqr() < 1.0e-6) {
@@ -183,11 +180,9 @@ public final class PlayerGravity {
 					m[1] * cubePull.x + m[4] * cubePull.y + m[7] * cubePull.z,
 					m[2] * cubePull.x + m[5] * cubePull.y + m[8] * cubePull.z);
 			} else if (region == SeamLayout.SPACE) {
-				// Space region stores the cube frame at SPACE_X: map to the cube frame first.
 				Vec3 cube = layout.cubeOffset(SeamLayout.SPACE, player.getX(), player.getY(), player.getZ());
 				pull = layout.gravity.spacePull(cube.x, cube.y, cube.z);
 				if (pull == null || pull.lengthSqr() < 1.0e-6) {
-					// Past the exosphere gravity points back to the cube center.
 					pull = cube.scale(-1.0);
 				}
 			} else {
@@ -234,6 +229,12 @@ public final class PlayerGravity {
 		if (!(entity instanceof Player)) {
 			return null;
 		}
+		// On a Sable sub-level, Sable already carries and orients the entity with the ship frame.
+		// Returning a custom orientation here made the player leave the deck under rotation.
+		SubLevel tracking = Sable.HELPER.getTrackingSubLevel(entity);
+		if (tracking != null && !tracking.isRemoved()) {
+			return null;
+		}
 		Vector3f up = CLIENT_UP.get(entity.getId());
 		Vector3f prev = CLIENT_PREV.get(entity.getId());
 		if (up == null) {
@@ -252,6 +253,10 @@ public final class PlayerGravity {
 
 	public static boolean hasOrientation(Entity entity) {
 		if (!(entity instanceof Player)) {
+			return false;
+		}
+		SubLevel tracking = Sable.HELPER.getTrackingSubLevel(entity);
+		if (tracking != null && !tracking.isRemoved()) {
 			return false;
 		}
 		Vector3f up = CLIENT_UP.get(entity.getId());
