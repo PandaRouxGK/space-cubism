@@ -1,10 +1,16 @@
 {
   "variants": {
-    "powered=false": {
+    "cycling=false,powered=false": {
       "model": "space_cubism:block/airlock_controller"
     },
-    "powered=true": {
+    "cycling=false,powered=true": {
       "model": "space_cubism:block/airlock_controller_on"
+    },
+    "cycling=true,powered=false": {
+      "model": "space_cubism:block/airlock_controller_cycling"
+    },
+    "cycling=true,powered=true": {
+      "model": "space_cubism:block/airlock_controller_cycling"
     }
   }
 }

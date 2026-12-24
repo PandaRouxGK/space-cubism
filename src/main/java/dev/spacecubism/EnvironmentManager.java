@@ -41,7 +41,7 @@ public final class EnvironmentManager {
 	public static final int HEAT_LIMIT_C = 100;
 	public static final float COLD_DAMAGE = 2.0F;
 	public static final float HEAT_DAMAGE = 4.0F;
-	public static final float PRESSURE_DAMAGE = 6.0F;
+	public static final float PRESSURE_DAMAGE = 4.0F;
 	public static final float LOW_PRESSURE_DAMAGE = 1.0F;
 	public static final int RAD_LIMIT_MILLI = 100;
 	public static final int RAD_PER_SECOND = 2;
@@ -127,7 +127,7 @@ public final class EnvironmentManager {
 		tickCounter++;
 		boolean logicNow = tickCounter % 20 == 0;
 		boolean coldHurtNow = tickCounter % 40 == 0;
-		boolean pressureHurtNow = tickCounter % 20 == 0;
+		boolean pressureHurtNow = tickCounter % 40 == 0;
 		boolean logNow = tickCounter % 20 == 0;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			ServerLevel level = player.level();
@@ -155,7 +155,7 @@ public final class EnvironmentManager {
 				}
 				RADIATION.put(player.getUUID(), rad);
 			}
-			if (coldHazard && coldHurtNow && exposure >= 60 && player.isAlive()) {
+			if (coldHazard && coldHurtNow && exposure >= 60 && player.isAlive() && !player.isCreative()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().freeze(), COLD_DAMAGE);
 				player.sendSystemMessage(Component.literal("Froid extrême (" + amb.tempC() + " °C) : portez l'isolation thermique."));
 				SpaceCubism.LOGGER.info("POC ENV_COLD_HURT player={} dim={} temp_c={} damage={} hurt={} hp={} thermal={}",
@@ -169,7 +169,7 @@ public final class EnvironmentManager {
 				SpaceCubism.LOGGER.info("POC ENV_HEAT_FATIGUE player={} dim={} temp_c={} exposure={} hp={} heat_protected={}",
 					player.getGameProfile().name(), level.dimension().identifier(), amb.tempC(), exposure, player.getHealth(), heatProt);
 			}
-			if (heatHazard && exposure >= 120 && exposure % 40 == 0 && player.isAlive()) {
+			if (heatHazard && exposure >= 120 && exposure % 40 == 0 && player.isAlive() && !player.isCreative()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().onFire(), HEAT_DAMAGE);
 				player.sendSystemMessage(Component.literal("Chaleur mortelle (" + amb.tempC() + " °C) : portez un bouclier thermique."));
 				SpaceCubism.LOGGER.info("POC ENV_HEAT_HURT player={} dim={} temp_c={} damage={} hurt={} hp={} heat_protected={}",
@@ -177,7 +177,7 @@ public final class EnvironmentManager {
 			} else if (heatHazard && exposure == 20) {
 				player.sendSystemMessage(Component.literal("Chaleur extrême (" + amb.tempC() + " °C) : portez un bouclier thermique."));
 			}
-			if (pressureHazard && pressureHurtNow && player.isAlive()) {
+			if (pressureHazard && pressureHurtNow && player.isAlive() && !player.isCreative()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().generic(), PRESSURE_DAMAGE);
 				player.sendSystemMessage(Component.literal("Pression mortelle (" + amb.pressureMilli() / 1000.0 + " atm) : portez la combinaison renforcée."));
 				SpaceCubism.LOGGER.info("POC ENV_PRESSURE_HURT player={} dim={} pressure_milli={} damage={} hurt={} hp={} reinforced={}",
@@ -185,7 +185,7 @@ public final class EnvironmentManager {
 			} else if (pressureHazard && exposure == 20) {
 				player.sendSystemMessage(Component.literal("Pression mortelle (" + amb.pressureMilli() / 1000.0 + " atm) : portez la combinaison renforcée."));
 			}
-			if (lowPressureHazard && exposure >= 80 && exposure % 40 == 0 && player.isAlive()) {
+			if (lowPressureHazard && exposure >= 80 && exposure % 40 == 0 && player.isAlive() && !player.isCreative()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().generic(), LOW_PRESSURE_DAMAGE);
 				player.sendSystemMessage(Component.literal("Basse pression (" + amb.pressureMilli() / 1000.0 + " atm) : portez la combinaison renforcée."));
 				SpaceCubism.LOGGER.info("POC ENV_LOWPRESSURE_HURT player={} dim={} pressure_milli={} damage={} hurt={} hp={} reinforced={}",
@@ -193,7 +193,7 @@ public final class EnvironmentManager {
 			} else if (lowPressureHazard && exposure == 20) {
 				player.sendSystemMessage(Component.literal("Basse pression (" + amb.pressureMilli() / 1000.0 + " atm) : portez la combinaison renforcée."));
 			}
-			if (radHazard && rad >= RAD_LIMIT_MILLI && player.isAlive() && tickCounter % 40 == 0) {
+			if (radHazard && rad >= RAD_LIMIT_MILLI && player.isAlive() && tickCounter % 40 == 0 && !player.isCreative()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().generic(), RAD_DAMAGE);
 				player.sendSystemMessage(Component.literal("Radiation critique (" + rad + " mSv) : portez un bouclier anti-radiations."));
 				SpaceCubism.LOGGER.info("POC ENV_RAD_HURT player={} dim={} dose_milli={} damage={} hurt={} hp={} rad_protected={}",

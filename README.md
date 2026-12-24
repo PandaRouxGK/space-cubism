@@ -29,5 +29,7 @@ Le plan complet est dans [PLAN.md](PLAN.md).
   (`airlock_controller`), décroissance de la dose hors zone radioactive, traitement `antirad_shot`.
   J5-1 : gravité sur navire Sable en rotation prouvée en jeu (couple réel `applyTorqueImpulse`, `tracking=true`,
   `up` suit la rotation serveur et client) ; non-régression courte rejouée ; recette `antirad_shot` testée en établi.
-  Voir [docs/J4-TEST.md](docs/J4-TEST.md) §12.
+  J5b : sas avec porte `airlock_door` et cycle automatique 3 s (verrouillé pendant le cycle, fermeture auto 4 s),
+  créatif sans dégâts d'environnement, pression Vénus rééquilibrée ; la glissade du joueur sur navire en rotation
+  reste non résolue. Voir [docs/J4-TEST.md](docs/J4-TEST.md) §12 et §13.
 - Licence : MIT (voir [LICENSE](LICENSE)).

@@ -469,3 +469,54 @@ Logs : `test/cubism-sable-2641/j5-regression-server.log`, `j5-regression-client.
 ### 12.4 J5-3
 
 - Non commencé : laissé pour le tour suivant (sas avec porte et cycle automatique, équilibrage final).
+
+## 13. Suite J5b — glissade sur navire, sas automatique, équilibrage
+
+Logs : `test/cubism-sable-2641/j5b-server.log`, `j5b-client.log`. Serveur dédié port 26017, un client `Dev`.
+
+### 13.1 Glissade du joueur sur navire en rotation — NON RÉSOLUE
+
+- Tentatives : gravité alignée sur le pont + friction, puis verrou de position dans le repère du sub-level
+  (`POC GRAVITY_LOCK`). Le joueur reste détecté 1 à 5 s (`POC GRAVITY_TRACK ... tracking=true`, `up` suit),
+  puis `tracking` repasse à `false` et le joueur quitte le pont (ex. `pos=(3501.5, 102.13, 3505.5)` →
+  `(3501.5, 101.52, 3499.75)`). La cause exacte reste à trouver côté synchro Sable/Cubism.
+- Correctif annexe livré : en créatif, l'oxygène et l'environnement ne blessent plus le joueur (isolation des essais).
+- Le verrou de pont est conservé dans `PlayerGravity` (actif seulement quand `getTrackingSubLevel` est non vide).
+- Capture d'essai : [sable-gravity-stay-attempt.png](sable-gravity-stay-attempt.png).
+
+### 13.2 Sas avec porte et cycle automatique — PROUVÉ dans les deux sens
+
+- Nouveau bloc `space_cubism:airlock_door` (fermé = collision pleine, ouvert = sans collision, fermeture auto 4 s).
+- Contrôleur à 3 états visibles : fer = dépressurisé, or = cycle en cours (`cycling=true`), lapis = pressurisé.
+- Cycle court 3 s (`CYCLE_TICKS=60`) ; pendant le cycle, les portes à 8 blocs sont fermées et verrouillées.
+- Preuves :
+  - `POC AIRLOCK phase=PRESSURIZING ... doors=1 pressurized=false cycling=true` (capture `sas-cycling-pressurize.png`),
+  - `POC AIRLOCK phase=PRESSURIZED ... doors=1 pressurized=true cycling=false`, HUD `(sas pressurisé)`
+    (capture `sas-pressurized.png`),
+  - `POC AIRLOCK phase=DEPRESSURIZING ... doors=1 pressurized=true cycling=true` : pièce encore protégée, porte
+    fermée et verrouillée (capture `sas-cycling-depressurize.png`),
+  - `POC AIRLOCK phase=DEPRESSURIZED ... doors=1 pressurized=false cycling=false door_open=true`
+    (capture `sas-depressurized-door-open.png`),
+  - `POC AIRLOCK_DOOR pos=76, 70, -19 open=false auto_close=true` : fermeture automatique après 4 s
+    (capture `sas-door-autoclosed.png`).
+- Limite : la coupure est assurée par la collision pleine de la porte fermée ; aucun test de marche forcée contre
+  la porte pendant le cycle n'a été fait (pas d'outil de déplacement clavier).
+
+### 13.3 Équilibrage final — chiffres retenus
+
+- Oxygène : `MAX_AIR=200`, drain `20/s` (10 s avant dégâts), dégâts `4` toutes les 2 s (10 s pour tuer à 20 PV).
+  Mars basse pression sans combinaison : drain ×2 = `40/s` (5 s). Réserve `1500` unités à `5/s` = **300 s (5 min)**.
+  Mesure survie : `charge 1460 → 1330` en 26 s = 5/s (durée totale 300 s). Recharge générateur = 1 Glace.
+- Radiation : `+2 mSv/s` en zone radioactive (50 s pour atteindre 100 mSv), seuil critique `100 mSv`,
+  dégâts `2` toutes les 2 s au-delà (10 s pour tuer à 20 PV), décroissance `1 mSv/s` hors zone radioactive,
+  `antirad_shot` retire `50 mSv` (1 Glowstone + 1 Glace + 1 Flacon).
+- Froid Luna (−130 °C) : seuil −40 °C, 3 s d'exposition, puis `2` dégâts toutes les 2 s (1 dps, 20 s pour tuer).
+- Chaleur Vénus (460 °C) : seuil 100 °C, fatigue (Lenteur II) à 3 s, dégâts `4` toutes les 2 s après 6 s (2 dps).
+- Pression Vénus (1,29 atm) : seuil 1,05 atm, dégâts ramenés de `6` (toutes les 1 s) à `4` toutes les 2 s
+  (2 dps, 10 s pour tuer, aligné sur chaleur/oxygène).
+- Pourquoi c'est jouable : chaque danger laisse ~10 s (ou 5 min de réserve) pour réagir avec le bon équipement,
+  les dégâts tuent en 10 à 20 s sans protection, et chaque protection annule totalement le danger associé.
+- Encore provisoire : le drain d'air ×2 sur Mars (5 s de grâce) et les nouveaux dégâts de pression Vénus (4/2 s)
+  n'ont pas été validés par une mesure de mort chronométrée en survie (le joueur est mort pendant l'essai de
+  durée de réserve, probablement d'une chute après téléportation).
+- Correctif : en créatif, aucun dégât d'environnement (oxygène, froid, chaleur, pression, radiation).

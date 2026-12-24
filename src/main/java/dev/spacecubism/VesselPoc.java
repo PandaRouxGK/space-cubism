@@ -69,6 +69,7 @@ public final class VesselPoc {
 	private static ResourceKey<Level> targetDim;
 	private static ServerLevel activeLevel;
 	private static UUID spinId;
+	private static UUID latestShipId;
 	private static double spinRadPerSec;
 	private static double warpFactor = 100.0;
 	/** Real travel is the rule: time acceleration is off by default. */
@@ -114,6 +115,7 @@ public final class VesselPoc {
 			LOGGER.error("POC ASSEMBLY_FAILED dim={} anchor={}", level.dimension().identifier(), anchor);
 			return null;
 		}
+		latestShipId = ship.getUniqueId();
 		Vector3d pos = ship.logicalPose().position();
 		ThrusterBlockEntity thrusterBe = ShipTransfer.findThruster(ship);
 		LOGGER.info("POC ASSEMBLED dim={} uuid={} blocks={} thruster={} be={} fuel={} mass={} pos=({}, {}, {})",
@@ -218,6 +220,16 @@ public final class VesselPoc {
 		return 1;
 	}
 
+	private static ServerSubLevel findLatestShip(ServerLevel level) {
+		if (latestShipId == null) return null;
+		ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+		if (container == null) return null;
+		for (ServerSubLevel ship : container.getAllSubLevels()) {
+			if (ship.getUniqueId().equals(latestShipId) && !ship.isRemoved()) return ship;
+		}
+		return null;
+	}
+
 	private static ServerSubLevel findNearestShip(ServerLevel level, Vec3 pos) {
 		ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
 		if (container == null) return null;
@@ -238,7 +250,10 @@ public final class VesselPoc {
 			return 0;
 		}
 		ServerLevel level = player.level();
-		ServerSubLevel ship = findNearestShip(level, player.position());
+		ServerSubLevel ship = findLatestShip(level);
+		if (ship == null || ship.isRemoved()) {
+			ship = findNearestShip(level, player.position());
+		}
 		if (ship == null) {
 			source.sendFailure(Component.literal("No Sable sub-level in " + level.dimension().identifier()));
 			return 0;
@@ -277,15 +292,19 @@ public final class VesselPoc {
 	public static int board(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		ServerLevel level = player.level();
-		ServerSubLevel ship = findNearestShip(level, player.position());
+		ServerSubLevel ship = findLatestShip(level);
+		if (ship == null || ship.isRemoved()) {
+			ship = findNearestShip(level, player.position());
+		}
 		if (ship == null) {
 			source.sendFailure(Component.literal("No Sable sub-level in " + level.dimension().identifier()));
 			return 0;
 		}
 		Vector3dc pos = ship.logicalPose().position();
-		player.teleport(new TeleportTransition(level, new Vec3(pos.x() + 0.6, pos.y() + 2.2, pos.z() + 0.6), Vec3.ZERO, 0.0F, 30.0F, TeleportTransition.DO_NOTHING));
+		player.teleport(new TeleportTransition(level, new Vec3(pos.x() + 1.0, pos.y() + 2.2, pos.z()), Vec3.ZERO, 0.0F, 30.0F, TeleportTransition.DO_NOTHING));
 		LOGGER.info("POC BOARD player={} uuid={} pos=({}, {}, {})", player.getGameProfile().name(), ship.getUniqueId(), pos.x(), pos.y(), pos.z());
-		source.sendSuccess(() -> Component.literal("Boarded " + ship.getUniqueId()), true);
+		final ServerSubLevel boardedShip = ship;
+		source.sendSuccess(() -> Component.literal("Boarded " + boardedShip.getUniqueId()), true);
 		return 1;
 	}
 

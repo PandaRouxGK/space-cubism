@@ -30,6 +30,8 @@ public final class SpaceCubismBlocks {
 	public static final Item OXYGEN_GENERATOR_ITEM = item(OXYGEN_GENERATOR);
 	public static final Block AIRLOCK_CONTROLLER = block("airlock_controller", new AirlockControllerBlock(properties("airlock_controller")));
 	public static final Item AIRLOCK_CONTROLLER_ITEM = item(AIRLOCK_CONTROLLER);
+	public static final Block AIRLOCK_DOOR = block("airlock_door", new AirlockDoorBlock(properties("airlock_door")));
+	public static final Item AIRLOCK_DOOR_ITEM = item(AIRLOCK_DOOR);
 	public static final BlockEntityType<ThrusterBlockEntity> THRUSTER_ENTITY = Registry.register(
 		BuiltInRegistries.BLOCK_ENTITY_TYPE,
 		Identifier.fromNamespaceAndPath(SpaceCubism.MOD_ID, "thruster"),

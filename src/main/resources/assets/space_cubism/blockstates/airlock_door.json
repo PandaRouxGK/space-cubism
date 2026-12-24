@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "space_cubism:block/airlock_door"
+    },
+    "open=true": {
+      "model": "space_cubism:block/airlock_door_open"
+    }
+  }
+}

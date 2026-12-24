@@ -171,7 +171,7 @@ public final class OxygenManager {
 					SpaceCubism.LOGGER.info("POC OXYGEN_TANK_EMPTY player={} charge=0 max={}", player.getGameProfile().name(), tank.getMaxDamage());
 				}
 			}
-			if (hazardous && !protectedAir && air <= 0 && hurtNow && player.isAlive()) {
+			if (hazardous && !protectedAir && air <= 0 && hurtNow && player.isAlive() && !player.isCreative()) {
 				boolean hurt = player.hurtServer(level, level.damageSources().drown(), DAMAGE);
 				player.sendSystemMessage(Component.literal("Oxygène épuisé ! Mettez un casque spatial et une réserve d'oxygène."));
 				SpaceCubism.LOGGER.info("POC OXYGEN_HURT player={} dim={} air={} damage={} hurt={} hp={}",
